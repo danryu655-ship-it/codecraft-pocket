@@ -213,9 +213,13 @@ void main() {
     expect(find.text('Tangga 2: Struk Belanja'), findsOneWidget);
     expect(find.text('TANGGA 2'), findsOneWidget);
     expect(find.text('Pemula+'), findsOneWidget);
-    await tester.ensureVisible(find.text('Buka Proyek →').last);
+    final tangga2Card = find.ancestor(
+      of: find.text('Tangga 2: Struk Belanja'),
+      matching: find.byType(SoftCard),
+    );
+    await tester.ensureVisible(tangga2Card);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Buka Proyek →').last);
+    await tester.tap(tangga2Card);
     await tester.pumpAndSettle();
     expect(find.text('Tangga 2: Struk Belanja'), findsOneWidget);
     expect(find.text('struk.py'), findsOneWidget);
@@ -236,5 +240,50 @@ void main() {
     expect(Progress.prefs.getBool('struk-belanja_python'), isTrue);
     expect(find.text('Sudah selesai ✓'), findsOneWidget);
     await setExampleDone(python, examplesFor(python)[1], false);
+  });
+
+  testWidgets('golden Tangga 3 Python dari kartu Belajar', (tester) async {
+    final python = tracks.firstWhere((t) => t.id == 'python');
+    await pumpPhone(tester, TrackShell(track: python));
+    // Kartu contoh berurutan: Hello World, tangga 2, lalu tangga 3.
+    await tester.scrollUntilVisible(
+      find.text('Tangga 3: Tebak Angka'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Tangga 3: Tebak Angka'), findsOneWidget);
+    expect(find.text('TANGGA 3'), findsOneWidget);
+    expect(find.text('Menengah'), findsOneWidget);
+    final tangga3Card = find.ancestor(
+      of: find.text('Tangga 3: Tebak Angka'),
+      matching: find.byType(SoftCard),
+    );
+    await tester.ensureVisible(tangga3Card);
+    await tester.pumpAndSettle();
+    await tester.tap(tangga3Card);
+    await tester.pumpAndSettle();
+    expect(find.text('Tangga 3: Tebak Angka'), findsOneWidget);
+    expect(find.text('tebak.py'), findsOneWidget);
+    expect(
+      find.textContaining('rahasia = random.randint(1, 100)'),
+      findsOneWidget,
+    );
+    await expectLater(
+      find.byType(TrackShell),
+      matchesGoldenFile('goldens/tangga3_python.png'),
+    );
+    // Tandai selesai persisten per contoh.
+    await tester.scrollUntilVisible(
+      find.text('Tandai selesai'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tandai selesai'));
+    await tester.pumpAndSettle();
+    expect(Progress.prefs.getBool('tebak-angka_python'), isTrue);
+    expect(find.text('Sudah selesai ✓'), findsOneWidget);
+    await setExampleDone(python, examplesFor(python)[2], false);
   });
 }

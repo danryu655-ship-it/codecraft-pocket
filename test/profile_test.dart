@@ -222,8 +222,8 @@ void main() {
       };
       for (final t in tracks) {
         final list = examplesFor(t);
-        expect(list.length, 2, reason: t.id);
-        expect(list.map((e) => e.step).toList(), [1, 2], reason: t.id);
+        expect(list.length, 3, reason: t.id);
+        expect(list.map((e) => e.step).toList(), [1, 2, 3], reason: t.id);
         final ex = list[1];
         expect(ex.id, expected[t.id]!.$1, reason: t.id);
         expect(ex.level, 'Pemula+', reason: t.id);
@@ -263,6 +263,75 @@ void main() {
       expect(byId['rust']!.code, contains('fn celsius_ke_fahrenheit'));
       expect(byId['rust']!.code, contains('fn fahrenheit_ke_celsius'));
       expect(byId['rust']!.code, contains('while celsius <= 100'));
+    },
+  );
+
+  test(
+    'tangga 3 ada di semua track, kode + run benar, selesai persisten',
+    () async {
+      const expected = {
+        'python': ('tebak-angka', 'python tebak.py', 'Benar! Angkanya 82'),
+        'flutter': ('penghitung-tap', 'flutter run', 'berubah oranye'),
+        'java': (
+          'kasir-sederhana',
+          'javac KasirSederhana.java && java KasirSederhana',
+          'Total bayar: Rp35000',
+        ),
+        'javascript': (
+          'tombol-penghitung',
+          'Buka index.html di browser',
+          'berwarna oranye',
+        ),
+        'rust': ('tebak-angka', 'cargo run', 'Masukkan angka ya!'),
+      };
+      for (final t in tracks) {
+        final list = examplesFor(t);
+        expect(list.length, 3, reason: t.id);
+        expect(list.map((e) => e.step).toList(), [1, 2, 3], reason: t.id);
+        final ex = list[2];
+        expect(ex.id, expected[t.id]!.$1, reason: t.id);
+        expect(ex.level, 'Menengah', reason: t.id);
+        expect(ex.badge, 'TANGGA 3', reason: t.id);
+        expect(ex.runCommand, expected[t.id]!.$2, reason: t.id);
+        expect(ex.expected, contains(expected[t.id]!.$3), reason: t.id);
+        expect(ex.summary, isNotEmpty, reason: t.id);
+        expect(ex.explain.length, greaterThanOrEqualTo(4), reason: t.id);
+        expect(ex.steps, isNotEmpty, reason: t.id);
+        expect(ex.challenge, isNotEmpty, reason: t.id);
+        // Status selesai per contoh, key terpisah dari tangga sebelumnya.
+        expect(exampleDone(t, ex), isFalse, reason: t.id);
+        await setExampleDone(t, ex, true);
+        expect(exampleDone(t, ex), isTrue, reason: t.id);
+        expect(
+          Progress.prefs.getBool('${ex.id}_${t.id}'),
+          isTrue,
+          reason: t.id,
+        );
+        await setExampleDone(t, ex, false);
+      }
+      // Isi khas tiap bahasa tidak tertukar.
+      final byId = {for (final t in tracks) t.id: examplesFor(t)[2]};
+      expect(byId['python']!.code, contains('random.randint(1, 100)'));
+      expect(byId['python']!.code, contains('while True:'));
+      expect(byId['python']!.code, contains('int(input("Tebakanmu: "))'));
+      expect(byId['flutter']!.code, contains('class PenghitungTap'));
+      expect(byId['flutter']!.code, contains('StatefulWidget'));
+      expect(byId['flutter']!.code, contains('setState(() {'));
+      expect(byId['flutter']!.code, contains('angka >= 10 ? Colors.orange'));
+      expect(byId['java']!.code, contains('new Scanner(System.in)'));
+      expect(byId['java']!.code, contains('input.nextInt()'));
+      expect(byId['java']!.code, contains('if (harga == 0)'));
+      expect(byId['javascript']!.code, contains('id="tambah"'));
+      expect(
+        byId['javascript']!.code,
+        contains('addEventListener("click"'),
+      );
+      expect(byId['javascript']!.code, contains('angka >= 10 ? "orange"'));
+      expect(byId['rust']!.code, contains('Ordering::Less'));
+      expect(byId['rust']!.code, contains('masukan.trim().parse()'));
+      expect(byId['rust']!.code, contains('nanos % 100 + 1'));
+      // Tanpa crate eksternal: tidak ada rand.
+      expect(byId['rust']!.code, isNot(contains('rand::')));
     },
   );
 }
