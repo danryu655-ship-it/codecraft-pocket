@@ -2,7 +2,7 @@
 
 <img src="assets/icon.png" alt="Logo CodeCraft Pocket" width="96">
 
-Aplikasi Android belajar pemrograman: **Belajar di HP, praktik di laptop**.
+Aplikasi Android belajar pemrograman: **Belajar Dimanapun** — belajar di HP, praktik di laptop.
 
 ![Konsep UI CodeCraft Pocket](docs/concept.webp)
 

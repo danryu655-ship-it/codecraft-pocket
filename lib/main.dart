@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -29,6 +31,7 @@ class Pal {
 
 TextStyle ts(BuildContext c, double size, FontWeight w, [Color? color]) =>
     TextStyle(
+      fontFamily: 'Roboto',
       fontSize: size,
       fontWeight: w,
       color: color ?? Pal.of(c).ink,
@@ -77,9 +80,9 @@ LinearGradient trackGradient(Track t) => switch (t.id) {
 String displayName(Track t) => t.id == 'flutter' ? 'Dart / Flutter' : t.name;
 String shortName(Track t) => t.id == 'flutter' ? 'Flutter' : t.name;
 String displayTagline(Track t) => switch (t.id) {
-  'python' => tr('Dasar hingga Automation', 'Basics to Automation'),
-  'flutter' => tr('Bangun aplikasi mobile', 'Build mobile apps'),
-  'java' => tr('OOP & Aplikasi Desktop', 'OOP & Desktop Apps'),
+  'python' => tr('Dasar & Automation', 'Basics to Automation'),
+  'flutter' => tr('Aplikasi mobile', 'Build mobile apps'),
+  'java' => tr('OOP & Desktop', 'OOP & Desktop Apps'),
   'javascript' => tr('Web Interaktif', 'Interactive Web'),
   'rust' => tr('Sistem & Performa', 'Systems & Performance'),
   _ => t.tagline,
@@ -360,29 +363,6 @@ class TrackIcon extends StatelessWidget {
   const TrackIcon({super.key, required this.track, this.size = 64});
   @override
   Widget build(BuildContext context) {
-    final fg = track.id == 'javascript' ? navy : Colors.white;
-    Widget inner = switch (track.id) {
-      'flutter' => Icon(Icons.flutter_dash, color: fg, size: size * 0.52),
-      'java' => Icon(Icons.coffee, color: fg, size: size * 0.5),
-      'rust' => Icon(Icons.settings, color: fg, size: size * 0.52),
-      'javascript' => Text(
-        'JS',
-        style: TextStyle(
-          color: fg,
-          fontSize: size * 0.4,
-          fontWeight: FontWeight.w900,
-        ),
-      ),
-      _ => Text(
-        track.glyph,
-        style: TextStyle(
-          color: fg,
-          fontSize: size * 0.38,
-          fontWeight: FontWeight.w900,
-          fontStyle: FontStyle.italic,
-        ),
-      ),
-    };
     return Container(
       width: size,
       height: size,
@@ -391,9 +371,165 @@ class TrackIcon extends StatelessWidget {
         gradient: trackGradient(track),
         borderRadius: BorderRadius.circular(size * 0.28),
       ),
-      child: inner,
+      child: track.id == 'javascript'
+          ? Padding(
+              padding: EdgeInsets.only(right: size * 0.1, top: size * 0.18),
+              child: Align(
+                alignment: Alignment.bottomRight,
+                child: Text(
+                  'JS',
+                  style: TextStyle(
+                    fontFamily: 'Roboto',
+                    color: navy,
+                    fontSize: size * 0.42,
+                    fontWeight: FontWeight.w900,
+                    height: 1,
+                  ),
+                ),
+              ),
+            )
+          : CustomPaint(
+              size: Size(size * 0.78, size * 0.78),
+              painter: _TrackGlyphPainter(track.id),
+            ),
     );
   }
+}
+
+/// Ikon khas tiap track digambar vektor sendiri (bukan logo unduhan):
+/// Python dua blok biru-kuning, Flutter huruf F berlapis, Java cangkir
+/// kopi + uap, Rust roda gigi + R. JavaScript teks JS di kotak kuning.
+class _TrackGlyphPainter extends CustomPainter {
+  final String id;
+  const _TrackGlyphPainter(this.id);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    Offset o(double x, double y) => Offset(x * s, y * s);
+    Paint fill(Color c) => Paint()..color = c;
+    switch (id) {
+      case 'python':
+        // Blok bawah kuning, blok atas biru muda, saling mengunci.
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromPoints(o(0.40, 0.48), o(0.88, 0.92)),
+            Radius.circular(0.16 * s),
+          ),
+          fill(const Color(0xFFFFD43B)),
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromPoints(o(0.12, 0.08), o(0.60, 0.52)),
+            Radius.circular(0.16 * s),
+          ),
+          fill(const Color(0xFF8ED0F2)),
+        );
+        canvas.drawCircle(o(0.30, 0.25), 0.055 * s, fill(navy));
+        canvas.drawCircle(o(0.70, 0.75), 0.055 * s, fill(navy));
+      case 'flutter':
+        Path fShape(double dx, double dy) {
+          final p = Path()
+            ..moveTo((0.28 + dx) * s, (0.88 + dy) * s)
+            ..lineTo((0.28 + dx) * s, (0.12 + dy) * s)
+            ..lineTo((0.84 + dx) * s, (0.12 + dy) * s)
+            ..lineTo((0.63 + dx) * s, (0.37 + dy) * s)
+            ..lineTo((0.47 + dx) * s, (0.37 + dy) * s)
+            ..lineTo((0.47 + dx) * s, (0.50 + dy) * s)
+            ..lineTo((0.72 + dx) * s, (0.50 + dy) * s)
+            ..lineTo((0.53 + dx) * s, (0.72 + dy) * s)
+            ..lineTo((0.47 + dx) * s, (0.72 + dy) * s)
+            ..lineTo((0.47 + dx) * s, (0.88 + dy) * s)
+            ..close();
+          return p;
+        }
+
+        canvas.drawPath(fShape(0.07, 0.07), fill(const Color(0xFF01579B)));
+        canvas.drawPath(fShape(0, 0), fill(Colors.white));
+      case 'java':
+        final steam = Paint()
+          ..color = Colors.white.withValues(alpha: 0.92)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.055 * s
+          ..strokeCap = StrokeCap.round;
+        for (final x in [0.36, 0.56]) {
+          final p = Path()
+            ..moveTo(x * s, 0.34 * s)
+            ..quadraticBezierTo((x - 0.07) * s, 0.24 * s, x * s, 0.15 * s)
+            ..quadraticBezierTo((x + 0.07) * s, 0.07 * s, x * s, 0.02 * s);
+          canvas.drawPath(p, steam);
+        }
+        final cup = Path()
+          ..moveTo(0.16 * s, 0.42 * s)
+          ..lineTo(0.70 * s, 0.42 * s)
+          ..lineTo(0.64 * s, 0.76 * s)
+          ..quadraticBezierTo(0.43 * s, 0.84 * s, 0.22 * s, 0.76 * s)
+          ..close();
+        canvas.drawPath(cup, fill(Colors.white));
+        canvas.drawArc(
+          Rect.fromPoints(o(0.66, 0.47), o(0.94, 0.72)),
+          -math.pi / 2,
+          math.pi,
+          false,
+          Paint()
+            ..color = Colors.white
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 0.07 * s,
+        );
+        canvas.drawLine(
+          o(0.12, 0.90),
+          o(0.78, 0.90),
+          Paint()
+            ..color = Colors.white
+            ..strokeWidth = 0.06 * s
+            ..strokeCap = StrokeCap.round,
+        );
+      case 'rust':
+        final center = o(0.5, 0.5);
+        final gear = fill(Colors.white);
+        for (var i = 0; i < 8; i++) {
+          canvas.save();
+          canvas.translate(center.dx, center.dy);
+          canvas.rotate(i * math.pi / 4);
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromCenter(
+                center: Offset(0, -0.40 * s),
+                width: 0.17 * s,
+                height: 0.20 * s,
+              ),
+              Radius.circular(0.04 * s),
+            ),
+            gear,
+          );
+          canvas.restore();
+        }
+        canvas.drawCircle(center, 0.38 * s, gear);
+        canvas.drawCircle(center, 0.27 * s, fill(const Color(0xFFD84315)));
+        final tp = TextPainter(
+          text: TextSpan(
+            text: 'R',
+            style: TextStyle(
+              fontFamily: 'Roboto',
+              color: Colors.white,
+              fontSize: 0.42 * s,
+              fontWeight: FontWeight.w900,
+              height: 1,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(
+          canvas,
+          Offset(center.dx - tp.width / 2, center.dy - tp.height / 2),
+        );
+      default:
+        canvas.drawCircle(o(0.5, 0.5), 0.3 * s, fill(Colors.white));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TrackGlyphPainter old) => old.id != id;
 }
 
 class LogoMark extends StatelessWidget {
@@ -615,7 +751,9 @@ List<TextSpan> highlightCode(String code) {
   );
   var pos = 0;
   for (final m in pattern.allMatches(code)) {
-    if (m.start > pos) spans.add(TextSpan(text: code.substring(pos, m.start)));
+    if (m.start > pos) {
+      spans.add(TextSpan(text: code.substring(pos, m.start), style: base));
+    }
     final text = m.group(0)!;
     Color? color;
     var italic = false;
@@ -646,7 +784,9 @@ List<TextSpan> highlightCode(String code) {
     );
     pos = m.end;
   }
-  if (pos < code.length) spans.add(TextSpan(text: code.substring(pos)));
+  if (pos < code.length) {
+    spans.add(TextSpan(text: code.substring(pos), style: base));
+  }
   return spans;
 }
 
@@ -1026,7 +1166,7 @@ class TrackCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TrackIcon(track: t, size: 66),
+          TrackIcon(track: t, size: 60),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -1049,18 +1189,15 @@ class TrackCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  displayTagline(t),
-                  style: ts(context, 13, FontWeight.w500, p.sub),
-                ),
-                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
-                      child: ThinProgress(fraction: frac, color: color),
+                      child: Text(
+                        displayTagline(t),
+                        style: ts(context, 13, FontWeight.w500, p.sub),
+                      ),
                     ),
-                    if (frac > 0 && frac < 1) ...[
-                      const SizedBox(width: 10),
+                    if (frac > 0 && frac < 1)
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
@@ -1079,9 +1216,10 @@ class TrackCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                    ],
                   ],
                 ),
+                const SizedBox(height: 10),
+                ThinProgress(fraction: frac, color: color),
                 const SizedBox(height: 6),
                 Row(
                   children: [
@@ -1303,23 +1441,27 @@ class _BerandaTabState extends State<BerandaTab> {
       children: [
         Row(
           children: [
-            const LogoMark(size: 44),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.asset('assets/icon.png', width: 44, height: 44),
+            ),
             const SizedBox(width: 12),
-            RichText(
-              text: TextSpan(
-                style: ts(context, 21, FontWeight.w800),
-                children: [
-                  const TextSpan(text: 'CodeCraft '),
-                  TextSpan(
-                    text: 'Pocket',
-                    style: TextStyle(
-                      color: Pal.of(context).dark ? teal2 : teal,
+            Expanded(
+              child: RichText(
+                text: TextSpan(
+                  style: ts(context, 21, FontWeight.w800),
+                  children: [
+                    const TextSpan(text: 'CodeCraft '),
+                    TextSpan(
+                      text: 'Pocket',
+                      style: TextStyle(
+                        color: Pal.of(context).dark ? teal2 : teal,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-            const Spacer(),
             CircleIconButton(
               icon: Icons.notifications_none_rounded,
               dot: true,
@@ -1519,8 +1661,8 @@ class _BerandaTabState extends State<BerandaTab> {
         const SizedBox(height: 8),
         Text(
           tr(
-            'v0.2.0 — offline-first, tanpa login. Progres tersimpan di HP ini per bahasa.',
-            'v0.2.0 — offline-first, no login. Progress is saved on this phone per language.',
+            'Belajar Dimanapun · v0.2.0 — offline-first, tanpa login. Progres tersimpan di HP ini per bahasa.',
+            'Learn Anywhere · v0.2.0 — offline-first, no login. Progress is saved on this phone per language.',
           ),
           textAlign: TextAlign.center,
           style: ts(context, 12, FontWeight.w500, p.sub),
@@ -1791,36 +1933,50 @@ class _ProfilTabState extends State<ProfilTab> {
     if (mounted) setState(() {});
   }
 
-  Widget _option(String group, String value, String label) {
+  Widget _switchRow({
+    required IconData icon,
+    required String label,
+    required String caption,
+    required bool value,
+    required ValueChanged<bool>? onChanged,
+  }) {
     final p = Pal.of(context);
-    final selected =
-        (Progress.prefs.getString(group) ??
-            (group == 'theme' ? 'system' : 'id')) ==
-        value;
-    return InkWell(
-      onTap: () => _set(group, value),
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        decoration: BoxDecoration(
-          color: selected ? p.chipBg : p.card,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: selected ? teal : p.line,
-            width: selected ? 1.6 : 1,
-          ),
-        ),
+    final enabled = onChanged != null;
+    return Opacity(
+      opacity: enabled ? 1 : 0.45,
+      child: SoftCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
-            Expanded(
-              child: Text(label, style: ts(context, 15, FontWeight.w600)),
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: p.chipBg,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(icon, color: teal, size: 23),
             ),
-            Icon(
-              selected
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_unchecked,
-              color: selected ? teal : p.sub,
-              size: 21,
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: ts(context, 15.5, FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(
+                    caption,
+                    style: ts(context, 12.5, FontWeight.w500, p.sub),
+                  ),
+                ],
+              ),
+            ),
+            Switch(
+              value: value,
+              onChanged: onChanged,
+              activeThumbColor: Colors.white,
+              activeTrackColor: teal,
             ),
           ],
         ),
@@ -1891,31 +2047,84 @@ class _ProfilTabState extends State<ProfilTab> {
         ),
         const SizedBox(height: 22),
         Text(
-          tr('Tampilan', 'Appearance'),
+          tr('Pengaturan', 'Settings'),
           style: ts(context, 16.5, FontWeight.w800),
         ),
-        const SizedBox(height: 10),
-        _option('theme', 'system', tr('Ikuti sistem', 'Follow system')),
-        const SizedBox(height: 8),
-        _option('theme', 'light', 'Light'),
-        const SizedBox(height: 8),
-        _option('theme', 'dark', 'Dark'),
-        const SizedBox(height: 22),
-        Text(
-          tr('Bahasa', 'Language'),
-          style: ts(context, 16.5, FontWeight.w800),
+        const SizedBox(height: 12),
+        Builder(
+          builder: (context) {
+            final theme = Progress.prefs.getString('theme') ?? 'system';
+            final lang = Progress.prefs.getString('lang') ?? 'id';
+            final followSystem = theme == 'system';
+            final darkOn = theme == 'dark';
+            return Column(
+              children: [
+                _switchRow(
+                  icon: Icons.phone_android_rounded,
+                  label: tr('Ikuti sistem', 'Follow system'),
+                  caption: followSystem
+                      ? tr(
+                          'Tema mengikuti pengaturan HP',
+                          'Theme follows your phone',
+                        )
+                      : tr(
+                          'Tema diatur manual di bawah',
+                          'Theme is set manually below',
+                        ),
+                  value: followSystem,
+                  onChanged: (v) =>
+                      _set('theme', v ? 'system' : (darkOn ? 'dark' : 'light')),
+                ),
+                const SizedBox(height: 10),
+                _switchRow(
+                  icon: Icons.dark_mode_rounded,
+                  label: tr('Mode gelap', 'Dark mode'),
+                  caption: followSystem
+                      ? tr(
+                          'Nonaktif saat Ikuti sistem menyala',
+                          'Disabled while Follow system is on',
+                        )
+                      : darkOn
+                      ? tr('Dark aktif', 'Dark is on')
+                      : tr('Light aktif', 'Light is on'),
+                  value: darkOn,
+                  onChanged: followSystem
+                      ? null
+                      : (v) => _set('theme', v ? 'dark' : 'light'),
+                ),
+                const SizedBox(height: 10),
+                _switchRow(
+                  icon: Icons.language_rounded,
+                  label: tr('Bahasa English', 'English language'),
+                  caption: lang == 'en'
+                      ? 'English active'
+                      : tr('Bahasa Indonesia aktif', 'Indonesian active'),
+                  value: lang == 'en',
+                  onChanged: (v) => _set('lang', v ? 'en' : 'id'),
+                ),
+              ],
+            );
+          },
         ),
-        const SizedBox(height: 10),
-        _option('lang', 'id', 'Indonesia'),
-        const SizedBox(height: 8),
-        _option('lang', 'en', 'English'),
         const SizedBox(height: 14),
-        Text(
-          tr(
-            'Bahasa mengubah tampilan aplikasi. Materi pelajaran saat ini Bahasa Indonesia.',
-            'Language changes the app interface. Lesson material is currently in Indonesian.',
+        SoftCard(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.info_outline_rounded, color: teal, size: 21),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  tr(
+                    'Bahasa mengubah tampilan aplikasi. Materi pelajaran saat ini Bahasa Indonesia.',
+                    'Language changes the app interface. Lesson material is currently in Indonesian.',
+                  ),
+                  style: ts(context, 13.5, FontWeight.w500, p.sub),
+                ),
+              ),
+            ],
           ),
-          style: ts(context, 13, FontWeight.w500, p.sub),
         ),
         const SizedBox(height: 22),
         Text(
@@ -2000,7 +2209,7 @@ class _TrackShellState extends State<TrackShell> {
         items: [
           (Icons.menu_book_rounded, tr('Belajar', 'Learn')),
           (Icons.assignment_outlined, tr('Ujian', 'Exam')),
-          (Icons.bug_report_outlined, 'Bug Lab'),
+          (Icons.bug_report, 'Bug Lab'),
           (Icons.style_outlined, tr('Hafalan', 'Cards')),
           (Icons.code_rounded, tr('Praktik', 'Practice')),
         ],
@@ -2183,6 +2392,106 @@ class LearnList extends StatelessWidget {
   }
 }
 
+class LessonStep {
+  final String label, text, code, tip;
+  const LessonStep(this.label, this.text, this.code, this.tip);
+}
+
+/// Chip langkah lesson: tap mengganti isi kartu konsep, kode, dan tip.
+/// fl5 (Widget Dasar) persis gambar konsep; lesson lain diturunkan dari
+/// isi lesson-nya sendiri.
+List<LessonStep> lessonSteps(Track t, Lesson l) {
+  if (l.id == 'fl5') {
+    const base =
+        "import 'package:flutter/material.dart';\n\nvoid main() {\n  runApp(const MyApp());\n}\n\nclass MyApp extends StatelessWidget {\n  const MyApp({super.key});\n  @override\n  Widget build(BuildContext context) {\n    return MaterialApp(\n      home: Scaffold(\n        body: Center(\n          child: Container(\n            padding: const EdgeInsets.all(16),\n            color: Colors.cyan,\n            child: const Text('Halo, CodeCraft!'),\n          ),\n        ),\n      ),\n    );\n  }\n}";
+    return [
+      LessonStep(
+        tr('Pengenalan', 'Intro'),
+        tr(
+          'Widget adalah semua elemen yang kamu lihat di layar. Dengan Container, Text, dan Column, kamu bisa memberi padding, warna, dan ukuran pada widget lain.',
+          'Widgets are everything you see on screen. With Container, Text, and Column you can add padding, color, and size to other widgets.',
+        ),
+        base,
+        tr(
+          'coba ubah warna dan padding Container, lalu lihat hasilnya di preview!',
+          'try changing the Container color and padding, then see the result in preview!',
+        ),
+      ),
+      LessonStep(
+        'Container',
+        tr(
+          'Container adalah kotak serbaguna: atur padding (jarak dalam), margin (jarak luar), color, dan ukuran di satu tempat. Isinya satu widget lewat child.',
+          'Container is a versatile box: set padding, margin, color, and size in one place. It holds one widget via child.',
+        ),
+        "Container(\n  padding: const EdgeInsets.all(16),\n  margin: const EdgeInsets.all(8),\n  color: Colors.cyan,\n  child: const Text('Halo, CodeCraft!'),\n)",
+        tr(
+          'EdgeInsets.all(16) memberi jarak 16 di semua sisi. Coba only(left: 24) untuk satu sisi saja.',
+          'EdgeInsets.all(16) pads all sides by 16. Try only(left: 24) for a single side.',
+        ),
+      ),
+      LessonStep(
+        'Text',
+        tr(
+          'Text menampilkan tulisan. Gaya huruf diatur lewat style: TextStyle(fontSize, fontWeight, color). Tambahkan const bila isinya tetap.',
+          'Text shows writing. Style it with TextStyle(fontSize, fontWeight, color). Add const when the content is fixed.',
+        ),
+        "const Text(\n  'Halo, CodeCraft!',\n  style: TextStyle(\n    fontSize: 20,\n    fontWeight: FontWeight.bold,\n    color: Colors.white,\n  ),\n)",
+        tr(
+          'teks panjang bisa dipotong rapi dengan maxLines dan overflow: TextOverflow.ellipsis.',
+          'long text can be trimmed neatly with maxLines and overflow: TextOverflow.ellipsis.',
+        ),
+      ),
+      LessonStep(
+        'Column',
+        tr(
+          'Column menyusun banyak widget ke bawah lewat children. Atur jarak antar isi dengan SizedBox, dan perataan dengan mainAxisAlignment / crossAxisAlignment.',
+          'Column stacks many widgets vertically via children. Space them with SizedBox and align with mainAxisAlignment / crossAxisAlignment.',
+        ),
+        "Column(\n  mainAxisSize: MainAxisSize.min,\n  children: [\n    const Text('Halo, CodeCraft!'),\n    const SizedBox(height: 12),\n    Container(\n      padding: const EdgeInsets.all(16),\n      color: Colors.cyan,\n      child: const Text('Belajar Flutter'),\n    ),\n  ],\n)",
+        tr(
+          'Column di dalam Center akan berada di tengah layar; tanpa Center ia mulai dari atas.',
+          'A Column inside Center sits mid-screen; without Center it starts at the top.',
+        ),
+      ),
+    ];
+  }
+  return [
+    LessonStep(
+      tr('Pengenalan', 'Intro'),
+      l.concept,
+      l.code,
+      tr(
+        'ubah satu nilai pada kode di atas, lalu tebak outputnya sebelum menjalankan di laptop.',
+        'change one value in the code above, then guess the output before running it on a laptop.',
+      ),
+    ),
+    LessonStep(
+      tr('Kode', 'Code'),
+      l.explain.isNotEmpty ? l.explain.first : l.concept,
+      l.code,
+      tr(
+        'baca kode dari atas ke bawah, sebutkan hasil tiap baris sebelum lanjut.',
+        'read the code top to bottom and say what each line does before moving on.',
+      ),
+    ),
+    LessonStep(
+      tr('Penjelasan', 'Explain'),
+      l.explain.join(' '),
+      l.code,
+      l.quizExplain,
+    ),
+    LessonStep(
+      tr('Praktik', 'Practice'),
+      '${l.practiceTitle} — ${l.practiceSteps.join(' ')}',
+      l.code,
+      tr(
+        'kerjakan praktiknya di laptop mengikuti langkah di bawah, jangan hanya dibaca.',
+        'do the practice on a laptop following the steps below, do not just read it.',
+      ),
+    ),
+  ];
+}
+
 class LessonDetail extends StatefulWidget {
   final Track track;
   final int index;
@@ -2205,9 +2514,9 @@ class _LessonDetailState extends State<LessonDetail> {
   int? picked;
   int step = 0;
   final _keys = List.generate(5, (_) => GlobalKey());
-  void _goStep(int i) {
-    setState(() => step = i);
-    final ctx = _keys[i].currentContext;
+  void _goStep(int i) => setState(() => step = i);
+  void _scrollQuiz() {
+    final ctx = _keys[3].currentContext;
     if (ctx != null) {
       Scrollable.ensureVisible(
         ctx,
@@ -2227,13 +2536,8 @@ class _LessonDetailState extends State<LessonDetail> {
     final frac = done.length / t.lessons.length;
     final bookmarks = Progress.set('bookmarks_${t.id}');
     final saved = bookmarks.contains(l.id);
-    final steps = [
-      tr('Pengenalan', 'Intro'),
-      tr('Kode', 'Code'),
-      tr('Penjelasan', 'Explain'),
-      tr('Kuis Trace', 'Trace Quiz'),
-      tr('Praktik', 'Practice'),
-    ];
+    final steps = lessonSteps(t, l);
+    final active = steps[step.clamp(0, steps.length - 1)];
     final firstSentence = l.concept.split('. ').first;
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
@@ -2308,18 +2612,18 @@ class _LessonDetailState extends State<LessonDetail> {
           ],
         ),
         const SizedBox(height: 18),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (var i = 0; i < steps.length; i++) ...[
-                InkWell(
+        Row(
+          children: [
+            for (var i = 0; i < steps.length; i++) ...[
+              Expanded(
+                flex: steps[i].label.length + 6,
+                child: InkWell(
                   onTap: () => _goStep(i),
                   borderRadius: BorderRadius.circular(99),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 9,
+                      horizontal: 6,
+                      vertical: 8,
                     ),
                     decoration: BoxDecoration(
                       gradient: step == i ? ctaGradient : null,
@@ -2330,11 +2634,11 @@ class _LessonDetailState extends State<LessonDetail> {
                       ),
                     ),
                     child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Container(
-                          width: 20,
-                          height: 20,
+                          width: 17,
+                          height: 17,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: step == i
@@ -2345,29 +2649,33 @@ class _LessonDetailState extends State<LessonDetail> {
                           child: Text(
                             '${i + 1}',
                             style: TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w800,
                               color: step == i ? Colors.white : teal,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 7),
-                        Text(
-                          steps[i],
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: step == i ? Colors.white : p.ink,
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            steps[i].label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: step == i ? Colors.white : p.ink,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-              ],
+              ),
+              if (i < steps.length - 1) const SizedBox(width: 6),
             ],
-          ),
+          ],
         ),
         const SizedBox(height: 18),
         SoftCard(
@@ -2401,12 +2709,12 @@ class _LessonDetailState extends State<LessonDetail> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      l.concept,
+                      active.text,
                       style: ts(context, 14, FontWeight.w500, p.sub),
                     ),
                     const SizedBox(height: 10),
                     InkWell(
-                      onTap: () => _goStep(1),
+                      onTap: () => _goStep((step + 1) % steps.length),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -2439,7 +2747,7 @@ class _LessonDetailState extends State<LessonDetail> {
         const SizedBox(height: 16),
         Container(
           key: _keys[1],
-          child: CodeWindow(code: l.code, file: fileName(t)),
+          child: CodeWindow(code: active.code, file: fileName(t)),
         ),
         const SizedBox(height: 16),
         SoftCard(
@@ -2511,12 +2819,7 @@ class _LessonDetailState extends State<LessonDetail> {
                         text: 'Tip: ',
                         style: ts(context, 14, FontWeight.w800),
                       ),
-                      TextSpan(
-                        text: tr(
-                          'ubah satu nilai pada kode di atas, lalu tebak outputnya sebelum menjalankan di laptop.',
-                          'change one value in the code above, then guess the output before running it on a laptop.',
-                        ),
-                      ),
+                      TextSpan(text: active.tip),
                     ],
                   ),
                 ),
@@ -2647,7 +2950,7 @@ class _LessonDetailState extends State<LessonDetail> {
           label: tr('Lanjutkan Belajar', 'Continue Learning'),
           onPressed: () async {
             if (picked == null) {
-              _goStep(3);
+              _scrollQuiz();
               return;
             }
             final d = Progress.set('done_${t.id}')..add(l.id);
