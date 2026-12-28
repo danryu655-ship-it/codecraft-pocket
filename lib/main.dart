@@ -1,15 +1,121 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
 import 'data.dart';
 
+final settingsTick = ValueNotifier<int>(0);
+bool get isEn => Progress.prefs.getString('lang') == 'en';
+String tr(String id, String en) => isEn ? en : id;
+
+// ---------- Palet konsep ----------
+const navy = Color(0xFF0B2B3A);
+const teal = Color(0xFF00A9CE);
+const teal2 = Color(0xFF00C2A8);
+const ctaGradient = LinearGradient(colors: [teal, teal2]);
+
+class Pal {
+  final bool dark;
+  const Pal(this.dark);
+  factory Pal.of(BuildContext c) =>
+      Pal(Theme.of(c).brightness == Brightness.dark);
+  Color get ink => dark ? const Color(0xFFEAF4F7) : navy;
+  Color get sub => dark ? const Color(0xFF9DB8C2) : const Color(0xFF5B7683);
+  Color get card => dark ? const Color(0xFF0E2E3E) : Colors.white;
+  Color get line => dark ? const Color(0xFF1D4356) : const Color(0xFFE3EEF2);
+  Color get chipBg => dark ? const Color(0xFF123A4D) : const Color(0xFFE1F3F8);
+  Color get trackBg => dark ? const Color(0xFF1D4356) : const Color(0xFFE8F0F3);
+}
+
+TextStyle ts(BuildContext c, double size, FontWeight w, [Color? color]) =>
+    TextStyle(
+      fontSize: size,
+      fontWeight: w,
+      color: color ?? Pal.of(c).ink,
+      height: 1.25,
+    );
+
+// ---------- Identitas visual per track (sesuai gambar konsep) ----------
+Color trackColor(Track t) => switch (t.id) {
+  'python' => const Color(0xFF1E88E5),
+  'flutter' => const Color(0xFF00A9CE),
+  'java' => const Color(0xFFF57C00),
+  'javascript' => const Color(0xFFF9C51C),
+  'rust' => const Color(0xFFE64A19),
+  _ => Color(t.colorValue),
+};
+
+LinearGradient trackGradient(Track t) => switch (t.id) {
+  'python' => const LinearGradient(
+    colors: [Color(0xFF42A5F5), Color(0xFF1565C0)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  ),
+  'flutter' => const LinearGradient(
+    colors: [Color(0xFF29D3EE), Color(0xFF0288C7)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  ),
+  'java' => const LinearGradient(
+    colors: [Color(0xFFFFA726), Color(0xFFF4511E)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  ),
+  'javascript' => const LinearGradient(
+    colors: [Color(0xFFFFE14D), Color(0xFFF9B81C)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  ),
+  'rust' => const LinearGradient(
+    colors: [Color(0xFFFF7043), Color(0xFFBF360C)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  ),
+  _ => LinearGradient(colors: [Color(t.colorValue), Color(t.colorValue)]),
+};
+
+String displayName(Track t) => t.id == 'flutter' ? 'Dart / Flutter' : t.name;
+String shortName(Track t) => t.id == 'flutter' ? 'Flutter' : t.name;
+String displayTagline(Track t) => switch (t.id) {
+  'python' => tr('Dasar hingga Automation', 'Basics to Automation'),
+  'flutter' => tr('Bangun aplikasi mobile', 'Build mobile apps'),
+  'java' => tr('OOP & Aplikasi Desktop', 'OOP & Desktop Apps'),
+  'javascript' => tr('Web Interaktif', 'Interactive Web'),
+  'rust' => tr('Sistem & Performa', 'Systems & Performance'),
+  _ => t.tagline,
+};
+String fileName(Track t) => switch (t.id) {
+  'python' => 'main.py',
+  'flutter' => 'main.dart',
+  'java' => 'Main.java',
+  'javascript' => 'main.js',
+  'rust' => 'main.rs',
+  _ => 'main.txt',
+};
+int materiCount(Track t) => t.lessons.length + t.bugs.length + t.cards.length;
+(int, int) trackCounts(Track t) {
+  final done = Progress.set('done_${t.id}').length;
+  final quiz = Progress.set('quiz_${t.id}').length;
+  final bugs = Progress.set('bugs_${t.id}').length;
+  return (done + quiz + bugs, t.lessons.length * 2 + t.bugs.length);
+}
+
+double trackFraction(Track t) {
+  final (a, b) = trackCounts(t);
+  return b == 0 ? 0 : a / b;
+}
+
 void main() => runApp(const CodeCraftApp());
 
 class Progress {
   static late SharedPreferences prefs;
-  static Future<void> init() async =>
-      prefs = await SharedPreferences.getInstance();
+  static bool ready = false;
+  static Future<void> init() async {
+    prefs = await SharedPreferences.getInstance();
+    ready = true;
+    settingsTick.value++;
+  }
+
   static Set<String> set(String key) =>
       (prefs.getStringList(key) ?? []).toSet();
   static Future<void> saveSet(String key, Set<String> v) =>
@@ -29,21 +135,49 @@ class Progress {
 
 class CodeCraftApp extends StatelessWidget {
   const CodeCraftApp({super.key});
+  ThemeData _theme(Brightness b) {
+    final dark = b == Brightness.dark;
+    return ThemeData(
+      brightness: b,
+      useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: teal,
+        brightness: b,
+        primary: teal,
+        surface: dark ? const Color(0xFF0E2E3E) : Colors.white,
+      ),
+      scaffoldBackgroundColor: dark
+          ? const Color(0xFF071E29)
+          : const Color(0xFFF7FAFB),
+      appBarTheme: AppBarTheme(
+        backgroundColor: dark
+            ? const Color(0xFF071E29)
+            : const Color(0xFFF7FAFB),
+        foregroundColor: dark ? const Color(0xFFEAF4F7) : navy,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'CodeCraft Pocket',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorSchemeSeed: const Color(0xFF00ACC1),
-        useMaterial3: true,
+    return ValueListenableBuilder<int>(
+      valueListenable: settingsTick,
+      builder: (context, _, _) => MaterialApp(
+        title: 'CodeCraft Pocket',
+        debugShowCheckedModeBanner: false,
+        theme: _theme(Brightness.light),
+        darkTheme: _theme(Brightness.dark),
+        themeMode: Progress.ready
+            ? (Progress.prefs.getString('theme') == 'dark'
+                  ? ThemeMode.dark
+                  : Progress.prefs.getString('theme') == 'light'
+                  ? ThemeMode.light
+                  : ThemeMode.system)
+            : ThemeMode.system,
+        home: const BootPage(),
       ),
-      darkTheme: ThemeData(
-        colorSchemeSeed: const Color(0xFF00ACC1),
-        brightness: Brightness.dark,
-        useMaterial3: true,
-      ),
-      home: const BootPage(),
     );
   }
 }
@@ -67,118 +201,133 @@ class _BootPageState extends State<BootPage> {
 
   @override
   Widget build(BuildContext context) => ready
-      ? const TrackPicker()
+      ? const HomeShell()
       : const Scaffold(body: Center(child: CircularProgressIndicator()));
 }
 
-double trackFraction(Track t) {
-  final done = Progress.set('done_${t.id}').length;
-  final quiz = Progress.set('quiz_${t.id}').length;
-  final bugs = Progress.set('bugs_${t.id}').length;
-  final total = t.lessons.length * 2 + t.bugs.length;
-  return total == 0 ? 0 : (done + quiz + bugs) / total;
-}
-
-class TrackPicker extends StatefulWidget {
-  const TrackPicker({super.key});
-  @override
-  State<TrackPicker> createState() => _TrackPickerState();
-}
-
-class _TrackPickerState extends State<TrackPicker> {
+// ---------- Komponen bersama ----------
+class SoftCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsets padding;
+  final VoidCallback? onTap;
+  final Color? color;
+  final Color? borderColor;
+  const SoftCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.onTap,
+    this.color,
+    this.borderColor,
+  });
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('CodeCraft Pocket')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(
-            'Belajar di HP, praktik di laptop',
-            style: Theme.of(context).textTheme.headlineSmall,
+    final p = Pal.of(context);
+    final box = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: color ?? p.card,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor ?? p.line),
+        boxShadow: [
+          BoxShadow(
+            color: navy.withValues(alpha: p.dark ? 0.25 : 0.06),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Mau belajar apa hari ini? Belajar di HP, praktik di laptop. Pilih satu bahasa — di dalam track semua tab hanya berisi bahasa itu, tidak tercampur.',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: ListTile(
-              leading: const Icon(
-                Icons.local_fire_department,
-                color: Colors.orange,
-              ),
-              title: Text('Streak belajar: ${Progress.streak} hari'),
-              subtitle: const Text(
-                'Buka dan belajar tiap hari untuk menjaga streak.',
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Pilih Track Belajar',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          for (final t in tracks)
-            Card(
-              child: InkWell(
-                onTap: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => TrackShell(track: t)),
-                  );
-                  if (mounted) setState(() {});
-                },
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 28,
-                        backgroundColor: Color(t.colorValue),
-                        child: Text(
-                          t.glyph,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              t.name,
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                            Text(t.tagline),
-                            const SizedBox(height: 6),
-                            Text(
-                              '${t.lessons.length} pelajaran · ${t.bugs.length} Bug Lab · ${t.cards.length} flashcard',
-                            ),
-                            const SizedBox(height: 8),
-                            LinearProgressIndicator(value: trackFraction(t)),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${(trackFraction(t) * 100).round()}% selesai',
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right),
-                    ],
+        ],
+      ),
+      child: child,
+    );
+    if (onTap == null) return box;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: box,
+    );
+  }
+}
+
+class GradientButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+  const GradientButton({super.key, required this.label, this.onPressed});
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    return InkWell(
+      onTap: onPressed,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        height: 54,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          gradient: enabled ? ctaGradient : null,
+          color: enabled ? null : const Color(0xFFB9CBD3),
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: enabled
+              ? [
+                  BoxShadow(
+                    color: teal.withValues(alpha: 0.35),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
                   ),
-                ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
               ),
             ),
-          const SizedBox(height: 16),
-          const Text(
-            'v0.1.0 — offline-first, tanpa login. Progres tersimpan di HP ini per bahasa.',
-            textAlign: TextAlign.center,
+            const SizedBox(width: 8),
+            const Icon(Icons.arrow_forward, color: Colors.white, size: 19),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ProgressRing extends StatelessWidget {
+  final double fraction;
+  final double size;
+  final Color color;
+  const ProgressRing({
+    super.key,
+    required this.fraction,
+    this.size = 64,
+    this.color = teal,
+  });
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          SizedBox(
+            width: size,
+            height: size,
+            child: CircularProgressIndicator(
+              value: fraction.clamp(0, 1),
+              strokeWidth: 6,
+              backgroundColor: p.trackBg,
+              valueColor: AlwaysStoppedAnimation(color),
+              strokeCap: StrokeCap.round,
+            ),
+          ),
+          Text(
+            '${(fraction * 100).round()}%',
+            style: ts(context, size * 0.26, FontWeight.w800),
           ),
         ],
       ),
@@ -186,452 +335,2894 @@ class _TrackPickerState extends State<TrackPicker> {
   }
 }
 
+class ThinProgress extends StatelessWidget {
+  final double fraction;
+  final Color color;
+  const ThinProgress({super.key, required this.fraction, required this.color});
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(99),
+      child: LinearProgressIndicator(
+        value: fraction.clamp(0, 1),
+        minHeight: 6,
+        backgroundColor: p.trackBg,
+        valueColor: AlwaysStoppedAnimation(color),
+      ),
+    );
+  }
+}
+
+class TrackIcon extends StatelessWidget {
+  final Track track;
+  final double size;
+  const TrackIcon({super.key, required this.track, this.size = 64});
+  @override
+  Widget build(BuildContext context) {
+    final fg = track.id == 'javascript' ? navy : Colors.white;
+    Widget inner = switch (track.id) {
+      'flutter' => Icon(Icons.flutter_dash, color: fg, size: size * 0.52),
+      'java' => Icon(Icons.coffee, color: fg, size: size * 0.5),
+      'rust' => Icon(Icons.settings, color: fg, size: size * 0.52),
+      'javascript' => Text(
+        'JS',
+        style: TextStyle(
+          color: fg,
+          fontSize: size * 0.4,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+      _ => Text(
+        track.glyph,
+        style: TextStyle(
+          color: fg,
+          fontSize: size * 0.38,
+          fontWeight: FontWeight.w900,
+          fontStyle: FontStyle.italic,
+        ),
+      ),
+    };
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        gradient: trackGradient(track),
+        borderRadius: BorderRadius.circular(size * 0.28),
+      ),
+      child: inner,
+    );
+  }
+}
+
+class LogoMark extends StatelessWidget {
+  final double size;
+  const LogoMark({super.key, this.size = 44});
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0B2B3A), Color(0xFF00718F)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(size * 0.28),
+      ),
+      child: Text(
+        '</>',
+        style: TextStyle(
+          color: const Color(0xFF2EE6C8),
+          fontSize: size * 0.36,
+          fontWeight: FontWeight.w900,
+          fontFamily: 'monospace',
+        ),
+      ),
+    );
+  }
+}
+
+class CircleIconButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool dot;
+  const CircleIconButton({
+    super.key,
+    required this.icon,
+    required this.onTap,
+    this.dot = false,
+  });
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return InkWell(
+      onTap: onTap,
+      customBorder: const CircleBorder(),
+      child: Stack(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: p.card,
+              shape: BoxShape.circle,
+              border: Border.all(color: p.line),
+            ),
+            child: Icon(icon, size: 20, color: p.ink),
+          ),
+          if (dot)
+            Positioned(
+              right: 9,
+              top: 9,
+              child: Container(
+                width: 8,
+                height: 8,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFF7A1A),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class BottomNav extends StatelessWidget {
+  final List<(IconData, String)> items;
+  final int index;
+  final ValueChanged<int> onTap;
+  const BottomNav({
+    super.key,
+    required this.items,
+    required this.index,
+    required this.onTap,
+  });
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: p.card,
+        border: Border(top: BorderSide(color: p.line)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              for (var i = 0; i < items.length; i++)
+                Expanded(
+                  child: InkWell(
+                    onTap: () => onTap(i),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          items[i].$1,
+                          size: 24,
+                          color: i == index ? teal : p.sub,
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          items[i].$2,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: i == index
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: i == index ? teal : p.sub,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------- Jendela kode ala konsep ----------
+List<TextSpan> highlightCode(String code) {
+  const keywords = {
+    'import',
+    'void',
+    'class',
+    'extends',
+    'return',
+    'final',
+    'const',
+    'var',
+    'if',
+    'else',
+    'for',
+    'while',
+    'def',
+    'print',
+    'public',
+    'static',
+    'int',
+    'String',
+    'bool',
+    'double',
+    'let',
+    'mut',
+    'fn',
+    'new',
+    'async',
+    'await',
+    'function',
+    'in',
+    'of',
+    'true',
+    'false',
+    'null',
+    'None',
+    'True',
+    'False',
+    'this',
+    'super',
+    'override',
+    'required',
+    'package',
+    'use',
+    'impl',
+    'struct',
+    'enum',
+    'match',
+    'try',
+    'catch',
+    'throw',
+    'throws',
+    'private',
+    'protected',
+    'switch',
+    'case',
+    'break',
+    'continue',
+    'do',
+    'elif',
+    'lambda',
+    'from',
+    'as',
+    'with',
+    'pass',
+    'raise',
+    'yield',
+    'typeof',
+    'instanceof',
+  };
+  const base = TextStyle(
+    fontFamily: 'monospace',
+    fontSize: 13,
+    height: 1.55,
+    color: Color(0xFFE6F1F5),
+  );
+  final spans = <TextSpan>[];
+  final pattern = RegExp(
+    r'''(//[^\n]*|#[^\n]*)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|(@\w+)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)''',
+  );
+  var pos = 0;
+  for (final m in pattern.allMatches(code)) {
+    if (m.start > pos) spans.add(TextSpan(text: code.substring(pos, m.start)));
+    final text = m.group(0)!;
+    Color? color;
+    var italic = false;
+    if (m.group(1) != null) {
+      color = const Color(0xFF7E97A3);
+      italic = true;
+    } else if (m.group(2) != null) {
+      color = const Color(0xFFFFD479);
+    } else if (m.group(3) != null) {
+      color = const Color(0xFF2EE6C8);
+    } else if (m.group(4) != null) {
+      color = const Color(0xFFFF9E64);
+    } else if (keywords.contains(text)) {
+      color = const Color(0xFFFF7EB6);
+    } else if (text.isNotEmpty &&
+        text[0].toUpperCase() == text[0] &&
+        text[0].toLowerCase() != text[0]) {
+      color = const Color(0xFF6FD3E7);
+    }
+    spans.add(
+      TextSpan(
+        text: text,
+        style: base.copyWith(
+          color: color ?? base.color,
+          fontStyle: italic ? FontStyle.italic : null,
+        ),
+      ),
+    );
+    pos = m.end;
+  }
+  if (pos < code.length) spans.add(TextSpan(text: code.substring(pos)));
+  return spans;
+}
+
+class CodeWindow extends StatelessWidget {
+  final String code;
+  final String file;
+  final int? highlightLine; // 1-based, hanya sesudah jawaban dibuka
+  final bool showProblemLabel;
+  const CodeWindow({
+    super.key,
+    required this.code,
+    required this.file,
+    this.highlightLine,
+    this.showProblemLabel = false,
+  });
+  @override
+  Widget build(BuildContext context) {
+    final lines = code.split('\n');
+    Widget dot(Color c) => Container(
+      width: 10,
+      height: 10,
+      margin: const EdgeInsets.only(right: 6),
+      decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+    );
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF0A2536),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: navy.withValues(alpha: 0.25),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+            child: Row(
+              children: [
+                dot(const Color(0xFFFF5F57)),
+                dot(const Color(0xFFFEBC2E)),
+                dot(const Color(0xFF28C840)),
+                const SizedBox(width: 6),
+                Text(
+                  file,
+                  style: const TextStyle(
+                    color: Color(0xFF9DB8C2),
+                    fontSize: 12,
+                    fontFamily: 'monospace',
+                  ),
+                ),
+                const Spacer(),
+                const Icon(
+                  Icons.open_in_full,
+                  size: 14,
+                  color: Color(0xFF5B7683),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: Color(0xFF16405A)),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(0, 10, 16, 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (var i = 0; i < lines.length; i++)
+                      Container(
+                        width: 34,
+                        height: 20.15,
+                        alignment: Alignment.centerRight,
+                        padding: const EdgeInsets.only(right: 10),
+                        color: highlightLine == i + 1
+                            ? const Color(0xFF7A1F24)
+                            : null,
+                        child: Text(
+                          '${i + 1}',
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 12,
+                            color: Color(0xFF5B7683),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < lines.length; i++)
+                      Container(
+                        height: 20.15,
+                        padding: const EdgeInsets.only(right: 8),
+                        color: highlightLine == i + 1
+                            ? const Color(0xFF7A1F24)
+                            : null,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SelectableText.rich(
+                              TextSpan(children: highlightCode(lines[i])),
+                            ),
+                            if (highlightLine == i + 1 && showProblemLabel) ...[
+                              const SizedBox(width: 12),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFB3261E),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  tr('Baris bermasalah →', 'Problem line →'),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (showProblemLabel && highlightLine == null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: const BoxDecoration(
+                color: Color(0xFF7A1F24),
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(18),
+                ),
+              ),
+              child: Text(
+                tr(
+                  'Baris bermasalah: lihat penjelasan di bawah →',
+                  'Problem line: see the explanation below →',
+                ),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------- Kartu opsi A-D ----------
+enum OptState { normal, selected, correct, wrong }
+
+class OptionCard extends StatelessWidget {
+  final int index;
+  final String text;
+  final OptState state;
+  final VoidCallback? onTap;
+  const OptionCard({
+    super.key,
+    required this.index,
+    required this.text,
+    required this.state,
+    this.onTap,
+  });
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final (border, bg, chipBg, chipFg) = switch (state) {
+      OptState.normal => (p.line, p.card, p.chipBg, teal),
+      OptState.selected => (
+        const Color(0xFFF3B8B3),
+        p.dark ? const Color(0xFF3A2226) : const Color(0xFFFDECEA),
+        const Color(0xFFF8CFCB),
+        const Color(0xFFB3261E),
+      ),
+      OptState.correct => (
+        const Color(0xFF8FD6B4),
+        p.dark ? const Color(0xFF12352A) : const Color(0xFFE6F7EE),
+        const Color(0xFFBDEBD2),
+        const Color(0xFF137333),
+      ),
+      OptState.wrong => (
+        const Color(0xFFF3B8B3),
+        p.dark ? const Color(0xFF3A2226) : const Color(0xFFFDECEA),
+        const Color(0xFFF8CFCB),
+        const Color(0xFFB3261E),
+      ),
+    };
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: border,
+            width: state == OptState.normal ? 1 : 1.6,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 28,
+              height: 28,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: chipBg, shape: BoxShape.circle),
+              child: Text(
+                'ABCD'[index],
+                style: TextStyle(
+                  color: chipFg,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(text, style: ts(context, 14.5, FontWeight.w600)),
+            ),
+            Icon(
+              state == OptState.normal
+                  ? Icons.radio_button_unchecked
+                  : Icons.radio_button_checked,
+              size: 21,
+              color: state == OptState.normal
+                  ? p.sub.withValues(alpha: 0.6)
+                  : chipFg,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class FeedbackBanner extends StatelessWidget {
+  final bool ok;
+  final String text;
+  const FeedbackBanner({super.key, required this.ok, required this.text});
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: ok
+            ? (p.dark ? const Color(0xFF12352A) : const Color(0xFFE6F7EE))
+            : (p.dark ? const Color(0xFF3A2226) : const Color(0xFFFDECEA)),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            ok ? Icons.check_circle : Icons.warning_amber_rounded,
+            size: 19,
+            color: ok ? const Color(0xFF137333) : const Color(0xFFB3261E),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 13.5,
+                height: 1.4,
+                fontWeight: FontWeight.w600,
+                color: ok
+                    ? (p.dark
+                          ? const Color(0xFF8FD6B4)
+                          : const Color(0xFF137333))
+                    : (p.dark
+                          ? const Color(0xFFF3B8B3)
+                          : const Color(0xFFB3261E)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------- Beranda (Track Picker) + Jelajah + Progres + Profil ----------
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key});
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int tab = 0;
+  Future<void> _openTrack(
+    Track t, {
+    int? lesson,
+    int? bug,
+    int shellTab = 0,
+  }) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TrackShell(
+          track: t,
+          initialTab: shellTab,
+          initialLesson: lesson,
+          initialBug: bug,
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = [
+      BerandaTab(
+        onOpenTrack: (t) => _openTrack(t),
+        onOpenLesson: (t, i) => _openTrack(t, lesson: i),
+        onOpenBug: (t, i) => _openTrack(t, bug: i, shellTab: 2),
+        onLihatSemua: () => setState(() => tab = 1),
+      ),
+      JelajahTab(
+        onOpenLesson: (t, i) => _openTrack(t, lesson: i),
+        onOpenBug: (t, i) => _openTrack(t, bug: i, shellTab: 2),
+      ),
+      ProgresTab(onOpenTrack: (t) => _openTrack(t)),
+      const ProfilTab(),
+    ];
+    return Scaffold(
+      body: SafeArea(bottom: false, child: pages[tab]),
+      bottomNavigationBar: BottomNav(
+        index: tab,
+        onTap: (i) => setState(() => tab = i),
+        items: [
+          (Icons.home_rounded, tr('Beranda', 'Home')),
+          (Icons.explore_outlined, tr('Jelajah', 'Explore')),
+          (Icons.bar_chart_rounded, tr('Progres', 'Progress')),
+          (Icons.person_outline, tr('Profil', 'Profile')),
+        ],
+      ),
+    );
+  }
+}
+
+class TrackCard extends StatelessWidget {
+  final Track track;
+  final VoidCallback onTap;
+  const TrackCard({super.key, required this.track, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final t = track;
+    final frac = trackFraction(t);
+    final (done, total) = trackCounts(t);
+    final color = trackColor(t);
+    return SoftCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TrackIcon(track: t, size: 66),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        displayName(t),
+                        style: ts(context, 17, FontWeight.w800),
+                      ),
+                    ),
+                    Icon(Icons.description_outlined, size: 15, color: p.sub),
+                    const SizedBox(width: 4),
+                    Text(
+                      tr('${materiCount(t)} Materi', '${materiCount(t)} Items'),
+                      style: ts(context, 12.5, FontWeight.w600, p.sub),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  displayTagline(t),
+                  style: ts(context, 13, FontWeight.w500, p.sub),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ThinProgress(fraction: frac, color: color),
+                    ),
+                    if (frac > 0 && frac < 1) ...[
+                      const SizedBox(width: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: ctaGradient,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          tr('Lanjutkan', 'Continue'),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Text(
+                      tr(
+                        'Progres ${(frac * 100).round()}%',
+                        'Progress ${(frac * 100).round()}%',
+                      ),
+                      style: ts(context, 12.5, FontWeight.w600, p.sub),
+                    ),
+                    const Spacer(),
+                    Text(
+                      tr('$done dari $total selesai', '$done of $total done'),
+                      style: ts(context, 12.5, FontWeight.w600, p.sub),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 4),
+          Padding(
+            padding: const EdgeInsets.only(top: 22),
+            child: Icon(Icons.chevron_right, color: p.sub),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class SearchField extends StatelessWidget {
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final String hint;
+  const SearchField({
+    super.key,
+    required this.controller,
+    required this.onChanged,
+    required this.hint,
+  });
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return Container(
+      height: 52,
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.line),
+      ),
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        style: ts(context, 15, FontWeight.w500),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: ts(context, 15, FontWeight.w500, p.sub),
+          prefixIcon: Icon(Icons.search, color: p.sub),
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(vertical: 15),
+        ),
+      ),
+    );
+  }
+}
+
+class BerandaTab extends StatefulWidget {
+  final ValueChanged<Track> onOpenTrack;
+  final void Function(Track, int) onOpenLesson;
+  final void Function(Track, int) onOpenBug;
+  final VoidCallback onLihatSemua;
+  const BerandaTab({
+    super.key,
+    required this.onOpenTrack,
+    required this.onOpenLesson,
+    required this.onOpenBug,
+    required this.onLihatSemua,
+  });
+  @override
+  State<BerandaTab> createState() => _BerandaTabState();
+}
+
+class _BerandaTabState extends State<BerandaTab> {
+  final _search = TextEditingController();
+  String query = '';
+  String filter = 'semua'; // semua | berjalan | belum | selesai
+
+  bool _passFilter(Track t) {
+    final f = trackFraction(t);
+    return switch (filter) {
+      'berjalan' => f > 0 && f < 1,
+      'belum' => f == 0,
+      'selesai' => f >= 1,
+      _ => true,
+    };
+  }
+
+  void _showFilter() {
+    final p = Pal.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: p.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr('Filter track', 'Filter tracks'),
+                style: ts(ctx, 17, FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              for (final (value, label) in [
+                ('semua', tr('Semua track', 'All tracks')),
+                ('berjalan', tr('Sedang berjalan', 'In progress')),
+                ('belum', tr('Belum mulai', 'Not started')),
+                ('selesai', tr('Sudah selesai', 'Completed')),
+              ])
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(label, style: ts(ctx, 15, FontWeight.w600)),
+                  trailing: filter == value
+                      ? const Icon(Icons.check_circle, color: teal)
+                      : Icon(Icons.radio_button_unchecked, color: p.sub),
+                  onTap: () {
+                    setState(() => filter = value);
+                    Navigator.pop(ctx);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showBell() {
+    final p = Pal.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: p.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.local_fire_department,
+                    color: Color(0xFFFF7A1A),
+                    size: 26,
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    tr(
+                      'Streak belajar: ${Progress.streak} hari',
+                      'Learning streak: ${Progress.streak} days',
+                    ),
+                    style: ts(ctx, 17, FontWeight.w800),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                tr(
+                  'Buka dan belajar tiap hari untuk menjaga streak. Satu micro-lesson 3–5 menit sudah cukup — belajar di HP, praktik di laptop.',
+                  'Open and learn every day to keep your streak. One 3–5 minute micro-lesson is enough — learn on your phone, practice on a laptop.',
+                ),
+                style: ts(ctx, 14.5, FontWeight.w500, p.sub),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final q = query.trim().toLowerCase();
+    final shownTracks = tracks
+        .where(_passFilter)
+        .where(
+          (t) =>
+              q.isEmpty ||
+              displayName(t).toLowerCase().contains(q) ||
+              t.tagline.toLowerCase().contains(q),
+        )
+        .toList();
+    final lessonHits = <(Track, int)>[];
+    final bugHits = <(Track, int)>[];
+    if (q.isNotEmpty) {
+      for (final t in tracks) {
+        for (var i = 0; i < t.lessons.length; i++) {
+          if (t.lessons[i].title.toLowerCase().contains(q)) {
+            lessonHits.add((t, i));
+          }
+        }
+        for (var i = 0; i < t.bugs.length; i++) {
+          if (t.bugs[i].title.toLowerCase().contains(q)) bugHits.add((t, i));
+        }
+      }
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+      children: [
+        Row(
+          children: [
+            const LogoMark(size: 44),
+            const SizedBox(width: 12),
+            RichText(
+              text: TextSpan(
+                style: ts(context, 21, FontWeight.w800),
+                children: [
+                  const TextSpan(text: 'CodeCraft '),
+                  TextSpan(
+                    text: 'Pocket',
+                    style: TextStyle(
+                      color: Pal.of(context).dark ? teal2 : teal,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Spacer(),
+            CircleIconButton(
+              icon: Icons.notifications_none_rounded,
+              dot: true,
+              onTap: _showBell,
+            ),
+          ],
+        ),
+        const SizedBox(height: 26),
+        Text(
+          tr('Halo, Calon Developer! 👋', 'Hello, Future Developer! 👋'),
+          style: ts(context, 27, FontWeight.w800),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          tr('Mau belajar apa hari ini?', 'What do you want to learn today?'),
+          style: ts(context, 15.5, FontWeight.w500, p.sub),
+        ),
+        const SizedBox(height: 14),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: p.chipBg,
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.laptop_mac, size: 17, color: teal),
+                const SizedBox(width: 8),
+                Text(
+                  tr(
+                    'Belajar di HP, praktik di laptop',
+                    'Learn on phone, practice on laptop',
+                  ),
+                  style: const TextStyle(
+                    color: teal,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            Expanded(
+              child: SearchField(
+                controller: _search,
+                hint: tr(
+                  'Cari bahasa atau materi…',
+                  'Search language or topic…',
+                ),
+                onChanged: (v) => setState(() => query = v),
+              ),
+            ),
+            const SizedBox(width: 10),
+            InkWell(
+              onTap: _showFilter,
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                width: 52,
+                height: 52,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: p.chipBg,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Icon(Icons.tune, color: teal),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            Text(
+              tr('Pilih Track Belajar', 'Choose a Learning Track'),
+              style: ts(context, 18, FontWeight.w800),
+            ),
+            const Spacer(),
+            InkWell(
+              onTap: widget.onLihatSemua,
+              child: Row(
+                children: [
+                  Text(
+                    tr('Lihat Semua', 'See All'),
+                    style: const TextStyle(
+                      color: teal,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right, size: 18, color: teal),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (shownTracks.isEmpty && lessonHits.isEmpty && bugHits.isEmpty)
+          SoftCard(
+            child: Text(
+              tr(
+                'Tidak ada yang cocok. Coba kata kunci atau filter lain.',
+                'Nothing matches. Try another keyword or filter.',
+              ),
+              style: ts(context, 14.5, FontWeight.w500, p.sub),
+            ),
+          ),
+        for (final t in shownTracks) ...[
+          TrackCard(track: t, onTap: () => widget.onOpenTrack(t)),
+          const SizedBox(height: 14),
+        ],
+        if (lessonHits.isNotEmpty || bugHits.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(
+            tr('Hasil materi', 'Topic results'),
+            style: ts(context, 16, FontWeight.w800),
+          ),
+          const SizedBox(height: 10),
+          for (final (t, i) in lessonHits) ...[
+            SoftCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              onTap: () => widget.onOpenLesson(t, i),
+              child: Row(
+                children: [
+                  TrackIcon(track: t, size: 40),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t.lessons[i].title,
+                          style: ts(context, 15, FontWeight.w700),
+                        ),
+                        Text(
+                          '${shortName(t)} · ${tr('Pelajaran', 'Lesson')} ${i + 1}',
+                          style: ts(context, 12.5, FontWeight.w500, p.sub),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: p.sub),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+          for (final (t, i) in bugHits) ...[
+            SoftCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              onTap: () => widget.onOpenBug(t, i),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFFDECEA),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.bug_report,
+                      color: Color(0xFFB3261E),
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t.bugs[i].title,
+                          style: ts(context, 15, FontWeight.w700),
+                        ),
+                        Text(
+                          '${shortName(t)} · Bug Lab',
+                          style: ts(context, 12.5, FontWeight.w500, p.sub),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: p.sub),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+        ],
+        const SizedBox(height: 8),
+        Text(
+          tr(
+            'v0.2.0 — offline-first, tanpa login. Progres tersimpan di HP ini per bahasa.',
+            'v0.2.0 — offline-first, no login. Progress is saved on this phone per language.',
+          ),
+          textAlign: TextAlign.center,
+          style: ts(context, 12, FontWeight.w500, p.sub),
+        ),
+      ],
+    );
+  }
+}
+
+class JelajahTab extends StatefulWidget {
+  final void Function(Track, int) onOpenLesson;
+  final void Function(Track, int) onOpenBug;
+  const JelajahTab({
+    super.key,
+    required this.onOpenLesson,
+    required this.onOpenBug,
+  });
+  @override
+  State<JelajahTab> createState() => _JelajahTabState();
+}
+
+class _JelajahTabState extends State<JelajahTab> {
+  final _search = TextEditingController();
+  String query = '';
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final q = query.trim().toLowerCase();
+    bool match(String s) => q.isEmpty || s.toLowerCase().contains(q);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+      children: [
+        Text(
+          tr('Jelajah Materi', 'Explore Topics'),
+          style: ts(context, 24, FontWeight.w800),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          tr(
+            'Semua pelajaran dan Bug Lab dari 5 track. Ketuk untuk membuka di track-nya.',
+            'All lessons and Bug Lab cases from 5 tracks. Tap to open inside its track.',
+          ),
+          style: ts(context, 14.5, FontWeight.w500, p.sub),
+        ),
+        const SizedBox(height: 16),
+        SearchField(
+          controller: _search,
+          hint: tr('Cari materi…', 'Search topics…'),
+          onChanged: (v) => setState(() => query = v),
+        ),
+        for (final t in tracks) ...[
+          if (t.lessons.any((l) => match(l.title)) ||
+              t.bugs.any((b) => match(b.title))) ...[
+            const SizedBox(height: 22),
+            Row(
+              children: [
+                TrackIcon(track: t, size: 34),
+                const SizedBox(width: 10),
+                Text(displayName(t), style: ts(context, 17, FontWeight.w800)),
+              ],
+            ),
+            const SizedBox(height: 10),
+            for (var i = 0; i < t.lessons.length; i++)
+              if (match(t.lessons[i].title)) ...[
+                SoftCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  onTap: () => widget.onOpenLesson(t, i),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: p.chipBg,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          '${i + 1}',
+                          style: const TextStyle(
+                            color: teal,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          t.lessons[i].title,
+                          style: ts(context, 15, FontWeight.w700),
+                        ),
+                      ),
+                      Text(
+                        '${t.lessons[i].minutes} ${tr('mnt', 'min')}',
+                        style: ts(context, 12.5, FontWeight.w600, p.sub),
+                      ),
+                      Icon(Icons.chevron_right, color: p.sub),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+            for (var i = 0; i < t.bugs.length; i++)
+              if (match(t.bugs[i].title)) ...[
+                SoftCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  onTap: () => widget.onOpenBug(t, i),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        alignment: Alignment.center,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFFDECEA),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.bug_report,
+                          color: Color(0xFFB3261E),
+                          size: 18,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          t.bugs[i].title,
+                          style: ts(context, 15, FontWeight.w700),
+                        ),
+                      ),
+                      Text(
+                        'Bug Lab',
+                        style: ts(context, 12.5, FontWeight.w600, p.sub),
+                      ),
+                      Icon(Icons.chevron_right, color: p.sub),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+          ],
+        ],
+      ],
+    );
+  }
+}
+
+class ProgresTab extends StatelessWidget {
+  final ValueChanged<Track> onOpenTrack;
+  const ProgresTab({super.key, required this.onOpenTrack});
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+      children: [
+        Text(
+          tr('Progres Belajar', 'Learning Progress'),
+          style: ts(context, 24, FontWeight.w800),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF0B2B3A), Color(0xFF00718F)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.local_fire_department,
+                color: Color(0xFFFF9E64),
+                size: 40,
+              ),
+              const SizedBox(width: 14),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr(
+                      'Streak ${Progress.streak} hari',
+                      '${Progress.streak}-day streak',
+                    ),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    tr(
+                      'Konsisten tiap hari, sekecil apa pun.',
+                      'Stay consistent every day, however small.',
+                    ),
+                    style: const TextStyle(
+                      color: Color(0xFFBFE3EE),
+                      fontSize: 13.5,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        for (final t in tracks) ...[
+          SoftCard(
+            onTap: () => onOpenTrack(t),
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                ProgressRing(
+                  fraction: trackFraction(t),
+                  size: 62,
+                  color: trackColor(t),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        displayName(t),
+                        style: ts(context, 16.5, FontWeight.w800),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        tr(
+                          'Pelajaran ${Progress.set('done_${t.id}').length}/${t.lessons.length} · Ujian ${Progress.set('quiz_${t.id}').length}/${t.lessons.length} · Bug ${Progress.set('bugs_${t.id}').length}/${t.bugs.length} · Hafal ${Progress.set('cards_${t.id}').length}/${t.cards.length}',
+                          'Lessons ${Progress.set('done_${t.id}').length}/${t.lessons.length} · Quiz ${Progress.set('quiz_${t.id}').length}/${t.lessons.length} · Bugs ${Progress.set('bugs_${t.id}').length}/${t.bugs.length} · Cards ${Progress.set('cards_${t.id}').length}/${t.cards.length}',
+                        ),
+                        style: ts(context, 12.5, FontWeight.w500, p.sub),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: p.sub),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+}
+
+class ProfilTab extends StatefulWidget {
+  const ProfilTab({super.key});
+  @override
+  State<ProfilTab> createState() => _ProfilTabState();
+}
+
+class _ProfilTabState extends State<ProfilTab> {
+  Future<void> _set(String key, String value) async {
+    await Progress.prefs.setString(key, value);
+    settingsTick.value++;
+    if (mounted) setState(() {});
+  }
+
+  Widget _option(String group, String value, String label) {
+    final p = Pal.of(context);
+    final selected =
+        (Progress.prefs.getString(group) ??
+            (group == 'theme' ? 'system' : 'id')) ==
+        value;
+    return InkWell(
+      onTap: () => _set(group, value),
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        decoration: BoxDecoration(
+          color: selected ? p.chipBg : p.card,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? teal : p.line,
+            width: selected ? 1.6 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(label, style: ts(context, 15, FontWeight.w600)),
+            ),
+            Icon(
+              selected
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
+              color: selected ? teal : p.sub,
+              size: 21,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+      children: [
+        Text(tr('Profil', 'Profile'), style: ts(context, 24, FontWeight.w800)),
+        const SizedBox(height: 16),
+        SoftCard(
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  gradient: ctaGradient,
+                  shape: BoxShape.circle,
+                ),
+                child: const Text(
+                  'D',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Danryu', style: ts(context, 19, FontWeight.w800)),
+                  Text(
+                    tr('Calon Developer', 'Future Developer'),
+                    style: ts(context, 13.5, FontWeight.w500, p.sub),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.local_fire_department,
+                        size: 16,
+                        color: Color(0xFFFF7A1A),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        tr(
+                          'Streak ${Progress.streak} hari',
+                          '${Progress.streak}-day streak',
+                        ),
+                        style: ts(context, 13, FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+        Text(
+          tr('Tampilan', 'Appearance'),
+          style: ts(context, 16.5, FontWeight.w800),
+        ),
+        const SizedBox(height: 10),
+        _option('theme', 'system', tr('Ikuti sistem', 'Follow system')),
+        const SizedBox(height: 8),
+        _option('theme', 'light', 'Light'),
+        const SizedBox(height: 8),
+        _option('theme', 'dark', 'Dark'),
+        const SizedBox(height: 22),
+        Text(
+          tr('Bahasa', 'Language'),
+          style: ts(context, 16.5, FontWeight.w800),
+        ),
+        const SizedBox(height: 10),
+        _option('lang', 'id', 'Indonesia'),
+        const SizedBox(height: 8),
+        _option('lang', 'en', 'English'),
+        const SizedBox(height: 14),
+        Text(
+          tr(
+            'Bahasa mengubah tampilan aplikasi. Materi pelajaran saat ini Bahasa Indonesia.',
+            'Language changes the app interface. Lesson material is currently in Indonesian.',
+          ),
+          style: ts(context, 13, FontWeight.w500, p.sub),
+        ),
+        const SizedBox(height: 22),
+        Text(
+          'CodeCraft Pocket v0.2.0',
+          textAlign: TextAlign.center,
+          style: ts(context, 12.5, FontWeight.w600, p.sub),
+        ),
+      ],
+    );
+  }
+}
+
+// ---------- Dalam track: Belajar / Ujian / Bug Lab / Hafalan / Praktik ----------
 class TrackShell extends StatefulWidget {
   final Track track;
-  const TrackShell({super.key, required this.track});
+  final int initialTab;
+  final int? initialLesson;
+  final int? initialBug;
+  const TrackShell({
+    super.key,
+    required this.track,
+    this.initialTab = 0,
+    this.initialLesson,
+    this.initialBug,
+  });
   @override
   State<TrackShell> createState() => _TrackShellState();
 }
 
 class _TrackShellState extends State<TrackShell> {
-  int tab = 0;
+  late int tab;
+  int? lessonIdx;
+  int? bugIdx;
+  @override
+  void initState() {
+    super.initState();
+    tab = widget.initialTab;
+    lessonIdx = widget.initialLesson;
+    bugIdx = widget.initialBug;
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = widget.track;
-    final pages = [
-      LearnTab(track: t),
-      QuizTab(track: t),
-      BugTab(track: t),
-      CardsTab(track: t),
-      PracticeTab(track: t),
-    ];
+    final Widget page = switch (tab) {
+      0 =>
+        lessonIdx != null
+            ? LessonDetail(
+                key: ValueKey('lesson-$lessonIdx'),
+                track: t,
+                index: lessonIdx!,
+                onBack: () => setState(() => lessonIdx = null),
+                onNext: (i) => setState(() => lessonIdx = i),
+                onDone: () => setState(() => lessonIdx = null),
+              )
+            : LearnList(track: t, onOpen: (i) => setState(() => lessonIdx = i)),
+      1 => QuizList(
+        track: t,
+        onOpen: (i) => setState(() {
+          tab = 0;
+          lessonIdx = i;
+        }),
+      ),
+      2 =>
+        bugIdx != null
+            ? BugDetail(
+                key: ValueKey('bug-$bugIdx'),
+                track: t,
+                index: bugIdx!,
+                onBack: () => setState(() => bugIdx = null),
+                onNext: (i) => setState(() => bugIdx = i),
+              )
+            : BugList(track: t, onOpen: (i) => setState(() => bugIdx = i)),
+      3 => CardsTab(track: t),
+      _ => PracticeTab(track: t),
+    };
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Color(t.colorValue),
-        foregroundColor: Colors.white,
-        title: Text('Track ${t.name}'),
-        actions: [
-          TextButton.icon(
-            onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.swap_horiz, color: Colors.white),
-            label: const Text(
-              'Ganti bahasa',
-              style: TextStyle(color: Colors.white),
-            ),
-          ),
-        ],
-      ),
-      body: pages[tab],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (i) => setState(() => tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.menu_book), label: 'Belajar'),
-          NavigationDestination(icon: Icon(Icons.quiz), label: 'Kuis'),
-          NavigationDestination(icon: Icon(Icons.bug_report), label: 'Bug Lab'),
-          NavigationDestination(icon: Icon(Icons.style), label: 'Hafalan'),
-          NavigationDestination(icon: Icon(Icons.laptop), label: 'Praktik'),
+      body: SafeArea(bottom: false, child: page),
+      bottomNavigationBar: BottomNav(
+        index: tab,
+        onTap: (i) => setState(() => tab = i),
+        items: [
+          (Icons.menu_book_rounded, tr('Belajar', 'Learn')),
+          (Icons.assignment_outlined, tr('Ujian', 'Exam')),
+          (Icons.bug_report_outlined, 'Bug Lab'),
+          (Icons.style_outlined, tr('Hafalan', 'Cards')),
+          (Icons.code_rounded, tr('Praktik', 'Practice')),
         ],
       ),
     );
   }
 }
 
-class CodeBox extends StatelessWidget {
-  final String code;
-  const CodeBox(this.code, {super.key});
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: dark ? const Color(0xFF1E1E2E) : const Color(0xFF263238),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: SelectableText(
-        code,
-        style: const TextStyle(
-          fontFamily: 'monospace',
-          color: Color(0xFFECEFF1),
-          fontSize: 13.5,
-          height: 1.45,
-        ),
-      ),
-    );
-  }
-}
-
-class LearnTab extends StatefulWidget {
+class TrackHeader extends StatelessWidget {
   final Track track;
-  const LearnTab({super.key, required this.track});
-  @override
-  State<LearnTab> createState() => _LearnTabState();
-}
-
-class _LearnTabState extends State<LearnTab> {
+  final VoidCallback onBack;
+  final Widget? trailing;
+  const TrackHeader({
+    super.key,
+    required this.track,
+    required this.onBack,
+    this.trailing,
+  });
   @override
   Widget build(BuildContext context) {
-    final t = widget.track;
-    final done = Progress.set('done_${t.id}');
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    final p = Pal.of(context);
+    return Row(
       children: [
-        Text(
-          'Belajar ${t.name}',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        Text(
-          '${done.length} dari ${t.lessons.length} pelajaran selesai. Tiap pelajaran: tutorial konsep, contoh kode dijelaskan, lalu kuis trace.',
-        ),
-        const SizedBox(height: 12),
-        for (var i = 0; i < t.lessons.length; i++)
-          Card(
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: done.contains(t.lessons[i].id)
-                    ? Colors.green
-                    : Color(t.colorValue),
-                child: Icon(
-                  done.contains(t.lessons[i].id)
-                      ? Icons.check
-                      : Icons.play_arrow,
-                  color: Colors.white,
-                ),
+        CircleIconButton(icon: Icons.arrow_back_ios_new, onTap: onBack),
+        const SizedBox(width: 12),
+        TrackIcon(track: track, size: 42),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(shortName(track), style: ts(context, 18, FontWeight.w800)),
+              Text(
+                'Track • ${displayName(track)}',
+                style: ts(context, 12.5, FontWeight.w500, p.sub),
               ),
-              title: Text('${i + 1}. ${t.lessons[i].title}'),
-              subtitle: Text('${t.lessons[i].minutes} menit · ${t.name}'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => LessonPage(track: t, lesson: t.lessons[i]),
-                  ),
-                );
-                if (mounted) setState(() {});
-              },
-            ),
+            ],
           ),
+        ),
+        ?trailing,
       ],
     );
   }
 }
 
-class LessonPage extends StatefulWidget {
+class LearnList extends StatelessWidget {
   final Track track;
-  final Lesson lesson;
-  const LessonPage({super.key, required this.track, required this.lesson});
-  @override
-  State<LessonPage> createState() => _LessonPageState();
-}
-
-class _LessonPageState extends State<LessonPage> {
-  int? picked;
+  final ValueChanged<int> onOpen;
+  const LearnList({super.key, required this.track, required this.onOpen});
   @override
   Widget build(BuildContext context) {
-    final t = widget.track, l = widget.lesson;
-    return Scaffold(
-      appBar: AppBar(title: Text('${t.name} · ${l.title}')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(
-            'Tutorial konsep',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 6),
-          Text(l.concept),
-          const SizedBox(height: 16),
-          CodeBox(l.code),
-          const SizedBox(height: 12),
-          Text(
-            'Penjelasan baris demi baris',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          for (final e in l.explain)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Row(
+    final p = Pal.of(context);
+    final t = track;
+    final done = Progress.set('done_${t.id}');
+    final frac = t.lessons.isEmpty ? 0.0 : done.length / t.lessons.length;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+      children: [
+        TrackHeader(track: t, onBack: () => Navigator.pop(context)),
+        const SizedBox(height: 22),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('•  '),
-                  Expanded(child: Text(e)),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: ctaGradient,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      tr(
+                        'TRACK ${shortName(t).toUpperCase()}',
+                        '${shortName(t).toUpperCase()} TRACK',
+                      ),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    tr('Belajar ${shortName(t)}', 'Learn ${shortName(t)}'),
+                    style: ts(context, 25, FontWeight.w800),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    tr(
+                      'Tutorial konsep, kode dijelaskan baris demi baris, lalu kuis trace.',
+                      'Concept tutorial, code explained line by line, then a trace quiz.',
+                    ),
+                    style: ts(context, 14, FontWeight.w500, p.sub),
+                  ),
                 ],
               ),
             ),
-          const Divider(height: 32),
-          Text('Kuis trace', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 6),
-          Text(l.quizQ),
-          const SizedBox(height: 8),
-          for (var i = 0; i < l.options.length; i++)
-            Card(
-              color: picked == null
-                  ? null
-                  : i == l.answer
-                  ? Colors.green.withValues(alpha: 0.18)
-                  : i == picked
-                  ? Colors.red.withValues(alpha: 0.18)
-                  : null,
-              child: ListTile(
-                title: Text(l.options[i]),
-                onTap: picked != null
-                    ? null
-                    : () async {
-                        setState(() => picked = i);
-                        if (i == l.answer) {
-                          final q = Progress.set('quiz_${t.id}')..add(l.id);
-                          await Progress.saveSet('quiz_${t.id}', q);
-                          final wrong = Progress.set('wrong_${t.id}')
-                            ..remove(l.id);
-                          await Progress.saveSet('wrong_${t.id}', wrong);
-                        } else {
-                          final wrong = Progress.set('wrong_${t.id}')
-                            ..add(l.id);
-                          await Progress.saveSet('wrong_${t.id}', wrong);
-                        }
-                      },
-              ),
-            ),
-          if (picked != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              picked == l.answer
-                  ? 'Benar. ${l.quizExplain}'
-                  : 'Belum tepat. ${l.quizExplain}',
+            const SizedBox(width: 14),
+            Column(
+              children: [
+                ProgressRing(fraction: frac, size: 68, color: trackColor(t)),
+                const SizedBox(height: 6),
+                Text(
+                  tr(
+                    '${done.length} dari ${t.lessons.length}',
+                    '${done.length} of ${t.lessons.length}',
+                  ),
+                  style: ts(context, 12.5, FontWeight.w600, p.sub),
+                ),
+              ],
             ),
           ],
-          const Divider(height: 32),
-          Text(
-            'Praktik di laptop: ${l.practiceTitle}',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          for (var i = 0; i < l.practiceSteps.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('${i + 1}.  '),
-                  Expanded(child: Text(l.practiceSteps[i])),
-                ],
-              ),
+        ),
+        const SizedBox(height: 20),
+        for (var i = 0; i < t.lessons.length; i++) ...[
+          SoftCard(
+            padding: const EdgeInsets.all(14),
+            onTap: () => onOpen(i),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    gradient: done.contains(t.lessons[i].id)
+                        ? const LinearGradient(
+                            colors: [Color(0xFF2FBF71), Color(0xFF1E9E57)],
+                          )
+                        : trackGradient(t),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: done.contains(t.lessons[i].id)
+                      ? const Icon(Icons.check, color: Colors.white, size: 24)
+                      : Text(
+                          '${i + 1}',
+                          style: TextStyle(
+                            color: t.id == 'javascript' ? navy : Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t.lessons[i].title,
+                        style: ts(context, 15.5, FontWeight.w700),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        tr(
+                          '${t.lessons[i].minutes} menit · ${shortName(t)}',
+                          '${t.lessons[i].minutes} min · ${shortName(t)}',
+                        ),
+                        style: ts(context, 12.5, FontWeight.w500, p.sub),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: p.sub),
+              ],
             ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            icon: const Icon(Icons.check),
-            label: const Text('Tandai pelajaran selesai'),
-            onPressed: () async {
-              final done = Progress.set('done_${t.id}')..add(l.id);
-              await Progress.saveSet('done_${t.id}', done);
-              if (context.mounted) Navigator.pop(context);
+          ),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+}
+
+class LessonDetail extends StatefulWidget {
+  final Track track;
+  final int index;
+  final VoidCallback onBack;
+  final ValueChanged<int> onNext;
+  final VoidCallback onDone;
+  const LessonDetail({
+    super.key,
+    required this.track,
+    required this.index,
+    required this.onBack,
+    required this.onNext,
+    required this.onDone,
+  });
+  @override
+  State<LessonDetail> createState() => _LessonDetailState();
+}
+
+class _LessonDetailState extends State<LessonDetail> {
+  int? picked;
+  int step = 0;
+  final _keys = List.generate(5, (_) => GlobalKey());
+  void _goStep(int i) {
+    setState(() => step = i);
+    final ctx = _keys[i].currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 450),
+        curve: Curves.easeInOut,
+        alignment: 0.05,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final t = widget.track;
+    final l = t.lessons[widget.index];
+    final done = Progress.set('done_${t.id}');
+    final frac = done.length / t.lessons.length;
+    final bookmarks = Progress.set('bookmarks_${t.id}');
+    final saved = bookmarks.contains(l.id);
+    final steps = [
+      tr('Pengenalan', 'Intro'),
+      tr('Kode', 'Code'),
+      tr('Penjelasan', 'Explain'),
+      tr('Kuis Trace', 'Trace Quiz'),
+      tr('Praktik', 'Practice'),
+    ];
+    final firstSentence = l.concept.split('. ').first;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+      children: [
+        TrackHeader(
+          track: t,
+          onBack: widget.onBack,
+          trailing: CircleIconButton(
+            icon: saved ? Icons.bookmark : Icons.bookmark_border,
+            onTap: () async {
+              final b = Progress.set('bookmarks_${t.id}');
+              saved ? b.remove(l.id) : b.add(l.id);
+              await Progress.saveSet('bookmarks_${t.id}', b);
+              if (mounted) setState(() {});
             },
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class QuizTab extends StatefulWidget {
-  final Track track;
-  const QuizTab({super.key, required this.track});
-  @override
-  State<QuizTab> createState() => _QuizTabState();
-}
-
-class _QuizTabState extends State<QuizTab> {
-  @override
-  Widget build(BuildContext context) {
-    final t = widget.track;
-    final quiz = Progress.set('quiz_${t.id}');
-    final wrong = Progress.set('wrong_${t.id}');
-    final review = t.lessons.where((l) => wrong.contains(l.id)).toList();
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text(
-          'Ujian / Kuis ${t.name}',
-          style: Theme.of(context).textTheme.titleLarge,
         ),
-        Text(
-          'Kuis trace per pelajaran. Benar: ${quiz.length} dari ${t.lessons.length}.',
-        ),
-        if (review.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text(
-            'Review queue — yang pernah salah, ulangi dulu:',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          for (final l in review)
-            Card(
-              color: Colors.orange.withValues(alpha: 0.15),
-              child: ListTile(
-                leading: const Icon(Icons.replay),
-                title: Text(l.title),
-                subtitle: Text(l.quizQ),
-                onTap: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => LessonPage(track: t, lesson: l),
+        const SizedBox(height: 22),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
                     ),
-                  );
-                  if (mounted) setState(() {});
-                },
-              ),
-            ),
-        ],
-        const SizedBox(height: 16),
-        for (final l in t.lessons)
-          Card(
-            child: ListTile(
-              leading: Icon(
-                quiz.contains(l.id) ? Icons.check_circle : Icons.help_outline,
-                color: quiz.contains(l.id) ? Colors.green : null,
-              ),
-              title: Text(l.title),
-              subtitle: Text(l.quizQ),
-              onTap: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => LessonPage(track: t, lesson: l),
+                    decoration: BoxDecoration(
+                      gradient: ctaGradient,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      tr(
+                        'MODUL ${widget.index + 1} • ${shortName(t).toUpperCase()}',
+                        'MODULE ${widget.index + 1} • ${shortName(t).toUpperCase()}',
+                      ),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
                   ),
-                );
-                if (mounted) setState(() {});
-              },
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class BugTab extends StatefulWidget {
-  final Track track;
-  const BugTab({super.key, required this.track});
-  @override
-  State<BugTab> createState() => _BugTabState();
-}
-
-class _BugTabState extends State<BugTab> {
-  @override
-  Widget build(BuildContext context) {
-    final t = widget.track;
-    final solved = Progress.set('bugs_${t.id}');
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text(
-          'Bug Lab ${t.name}',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        Text(
-          'Baca kode rusak, temukan penyebabnya. Terpecahkan: ${solved.length} dari ${t.bugs.length}.',
-        ),
-        const SizedBox(height: 12),
-        for (final b in t.bugs)
-          Card(
-            child: ListTile(
-              leading: Icon(
-                solved.contains(b.id) ? Icons.check_circle : Icons.bug_report,
-                color: solved.contains(b.id) ? Colors.green : Colors.red,
-              ),
-              title: Text(b.title),
-              subtitle: Text(b.question),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => BugPage(track: t, bug: b),
+                  const SizedBox(height: 10),
+                  Text(l.title, style: ts(context, 25, FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  Text(
+                    '$firstSentence.',
+                    style: ts(context, 14, FontWeight.w500, p.sub),
                   ),
-                );
-                if (mounted) setState(() {});
-              },
+                ],
+              ),
             ),
-          ),
-      ],
-    );
-  }
-}
-
-class BugPage extends StatefulWidget {
-  final Track track;
-  final BugCase bug;
-  const BugPage({super.key, required this.track, required this.bug});
-  @override
-  State<BugPage> createState() => _BugPageState();
-}
-
-class _BugPageState extends State<BugPage> {
-  int? picked;
-  bool showHint = false;
-  @override
-  Widget build(BuildContext context) {
-    final t = widget.track, b = widget.bug;
-    return Scaffold(
-      appBar: AppBar(title: Text('Bug Lab ${t.name}')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(b.title, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 12),
-          CodeBox(b.code),
-          const SizedBox(height: 16),
-          Text(b.question, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          for (var i = 0; i < b.options.length; i++)
-            Card(
-              color: picked == null
-                  ? null
-                  : i == b.answer
-                  ? Colors.green.withValues(alpha: 0.18)
-                  : i == picked
-                  ? Colors.red.withValues(alpha: 0.18)
-                  : null,
-              child: ListTile(
-                leading: CircleAvatar(
-                  radius: 14,
-                  child: Text('ABCD'[i], style: const TextStyle(fontSize: 12)),
+            const SizedBox(width: 14),
+            Column(
+              children: [
+                ProgressRing(fraction: frac, size: 68),
+                const SizedBox(height: 6),
+                Text(
+                  tr(
+                    '${done.length} dari ${t.lessons.length}',
+                    '${done.length} of ${t.lessons.length}',
+                  ),
+                  style: ts(context, 12.5, FontWeight.w600, p.sub),
                 ),
-                title: Text(b.options[i]),
-                onTap: picked != null
-                    ? null
-                    : () async {
-                        setState(() => picked = i);
-                        if (i == b.answer) {
-                          final s = Progress.set('bugs_${t.id}')..add(b.id);
-                          await Progress.saveSet('bugs_${t.id}', s);
-                        }
-                      },
-              ),
-            ),
-          if (picked == null)
-            TextButton.icon(
-              icon: const Icon(Icons.lightbulb_outline),
-              label: const Text('Minta petunjuk'),
-              onPressed: () => setState(() => showHint = true),
-            ),
-          if (showHint && picked == null) Text('Petunjuk: ${b.hint}'),
-          if (picked != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              picked == b.answer
-                  ? 'Benar. ${b.explain}'
-                  : 'Belum tepat. ${b.explain}',
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Kembali ke Bug Lab'),
+              ],
             ),
           ],
+        ),
+        const SizedBox(height: 18),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (var i = 0; i < steps.length; i++) ...[
+                InkWell(
+                  onTap: () => _goStep(i),
+                  borderRadius: BorderRadius.circular(99),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: step == i ? ctaGradient : null,
+                      color: step == i ? null : p.card,
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(
+                        color: step == i ? Colors.transparent : p.line,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 20,
+                          height: 20,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: step == i
+                                ? Colors.white.withValues(alpha: 0.3)
+                                : p.chipBg,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            '${i + 1}',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: step == i ? Colors.white : teal,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        Text(
+                          steps[i],
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: step == i ? Colors.white : p.ink,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        SoftCard(
+          key: _keys[0],
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: p.chipBg,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.menu_book_rounded,
+                  color: teal,
+                  size: 28,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr('Yuk, pahami dulu!', "Let's understand first!"),
+                      style: ts(context, 16.5, FontWeight.w800),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      l.concept,
+                      style: ts(context, 14, FontWeight.w500, p.sub),
+                    ),
+                    const SizedBox(height: 10),
+                    InkWell(
+                      onTap: () => _goStep(1),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            tr(
+                              'Baca ${l.minutes} menit',
+                              'Read ${l.minutes} min',
+                            ),
+                            style: const TextStyle(
+                              color: teal,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const Icon(
+                            Icons.arrow_forward,
+                            size: 16,
+                            color: teal,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          key: _keys[1],
+          child: CodeWindow(code: l.code, file: fileName(t)),
+        ),
+        const SizedBox(height: 16),
+        SoftCard(
+          key: _keys[2],
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr('Penjelasan baris demi baris', 'Line-by-line explanation'),
+                style: ts(context, 16, FontWeight.w800),
+              ),
+              const SizedBox(height: 12),
+              for (final e in l.explain)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        margin: const EdgeInsets.only(top: 2),
+                        width: 22,
+                        height: 22,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: p.chipBg,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.check, size: 14, color: teal),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          e,
+                          style: ts(context, 14, FontWeight.w500, p.sub),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: p.dark ? const Color(0xFF3A3312) : const Color(0xFFFFF7DB),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: p.dark ? const Color(0xFF6B5E1E) : const Color(0xFFF3E3A1),
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.lightbulb_rounded,
+                color: Color(0xFFF2B705),
+                size: 24,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: RichText(
+                  text: TextSpan(
+                    style: ts(context, 14, FontWeight.w500, p.sub),
+                    children: [
+                      TextSpan(
+                        text: 'Tip: ',
+                        style: ts(context, 14, FontWeight.w800),
+                      ),
+                      TextSpan(
+                        text: tr(
+                          'ubah satu nilai pada kode di atas, lalu tebak outputnya sebelum menjalankan di laptop.',
+                          'change one value in the code above, then guess the output before running it on a laptop.',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+        Container(
+          key: _keys[3],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr('Kuis Trace', 'Trace Quiz'),
+                style: ts(context, 18, FontWeight.w800),
+              ),
+              const SizedBox(height: 6),
+              Text(l.quizQ, style: ts(context, 15, FontWeight.w600)),
+              const SizedBox(height: 14),
+              for (var i = 0; i < l.options.length; i++) ...[
+                OptionCard(
+                  index: i,
+                  text: l.options[i],
+                  state: picked == null
+                      ? OptState.normal
+                      : i == l.answer
+                      ? OptState.correct
+                      : i == picked
+                      ? OptState.wrong
+                      : OptState.normal,
+                  onTap: picked != null
+                      ? null
+                      : () async {
+                          setState(() => picked = i);
+                          if (i == l.answer) {
+                            final q = Progress.set('quiz_${t.id}')..add(l.id);
+                            await Progress.saveSet('quiz_${t.id}', q);
+                            final wrong = Progress.set('wrong_${t.id}')
+                              ..remove(l.id);
+                            await Progress.saveSet('wrong_${t.id}', wrong);
+                          } else {
+                            final wrong = Progress.set('wrong_${t.id}')
+                              ..add(l.id);
+                            await Progress.saveSet('wrong_${t.id}', wrong);
+                          }
+                        },
+                ),
+                const SizedBox(height: 10),
+              ],
+              if (picked != null)
+                FeedbackBanner(
+                  ok: picked == l.answer,
+                  text: picked == l.answer
+                      ? tr(
+                          'Benar! ${l.quizExplain}',
+                          'Correct! ${l.quizExplain}',
+                        )
+                      : tr(
+                          'Hampir! ${l.quizExplain}',
+                          'Almost! ${l.quizExplain}',
+                        ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+        SoftCard(
+          key: _keys[4],
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.laptop_mac, color: teal, size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      tr(
+                        'Praktik di laptop: ${l.practiceTitle}',
+                        'Laptop practice: ${l.practiceTitle}',
+                      ),
+                      style: ts(context, 16, FontWeight.w800),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              for (var i = 0; i < l.practiceSteps.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 26,
+                        height: 26,
+                        alignment: Alignment.center,
+                        decoration: const BoxDecoration(
+                          gradient: ctaGradient,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          '${i + 1}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          l.practiceSteps[i],
+                          style: ts(context, 14, FontWeight.w500, p.sub),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+        GradientButton(
+          label: tr('Lanjutkan Belajar', 'Continue Learning'),
+          onPressed: () async {
+            if (picked == null) {
+              _goStep(3);
+              return;
+            }
+            final d = Progress.set('done_${t.id}')..add(l.id);
+            await Progress.saveSet('done_${t.id}', d);
+            if (!mounted) return;
+            if (widget.index + 1 < t.lessons.length) {
+              widget.onNext(widget.index + 1);
+            } else {
+              widget.onDone();
+            }
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class QuizList extends StatelessWidget {
+  final Track track;
+  final ValueChanged<int> onOpen;
+  const QuizList({super.key, required this.track, required this.onOpen});
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final t = track;
+    final quiz = Progress.set('quiz_${t.id}');
+    final wrong = Progress.set('wrong_${t.id}');
+    final frac = t.lessons.isEmpty ? 0.0 : quiz.length / t.lessons.length;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+      children: [
+        TrackHeader(track: t, onBack: () => Navigator.pop(context)),
+        const SizedBox(height: 22),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr('Ujian ${shortName(t)}', '${shortName(t)} Exam'),
+                    style: ts(context, 25, FontWeight.w800),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    tr(
+                      'Kuis trace per pelajaran. Tebak outputnya, periksa jawabanmu.',
+                      'Trace quiz per lesson. Guess the output, check your answer.',
+                    ),
+                    style: ts(context, 14, FontWeight.w500, p.sub),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 14),
+            Column(
+              children: [
+                ProgressRing(fraction: frac, size: 68),
+                const SizedBox(height: 6),
+                Text(
+                  tr(
+                    '${quiz.length} dari ${t.lessons.length}',
+                    '${quiz.length} of ${t.lessons.length}',
+                  ),
+                  style: ts(context, 12.5, FontWeight.w600, p.sub),
+                ),
+              ],
+            ),
+          ],
+        ),
+        if (wrong.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: p.dark ? const Color(0xFF3A2A12) : const Color(0xFFFFF1DB),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: p.dark
+                    ? const Color(0xFF6B4E1E)
+                    : const Color(0xFFF3D9A1),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.replay_rounded, color: Color(0xFFF57C00)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    tr(
+                      'Review queue: ${wrong.length} soal pernah salah — ulangi dulu di bawah.',
+                      'Review queue: ${wrong.length} missed questions — retry them below.',
+                    ),
+                    style: ts(context, 14, FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
-      ),
+        const SizedBox(height: 20),
+        for (var i = 0; i < t.lessons.length; i++) ...[
+          SoftCard(
+            padding: const EdgeInsets.all(14),
+            onTap: () => onOpen(i),
+            borderColor: wrong.contains(t.lessons[i].id)
+                ? const Color(0xFFF3C98B)
+                : null,
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: quiz.contains(t.lessons[i].id)
+                        ? const Color(0xFFE6F7EE)
+                        : p.chipBg,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    quiz.contains(t.lessons[i].id)
+                        ? Icons.check_circle_rounded
+                        : Icons.help_outline_rounded,
+                    color: quiz.contains(t.lessons[i].id)
+                        ? const Color(0xFF137333)
+                        : teal,
+                    size: 26,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t.lessons[i].title,
+                        style: ts(context, 15.5, FontWeight.w700),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        t.lessons[i].quizQ,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: ts(context, 12.5, FontWeight.w500, p.sub),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: p.sub),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+}
+
+(String, Color, Color) difficulty(int index) => switch (index ~/ 2) {
+  0 => (tr('Mudah', 'Easy'), const Color(0xFFE6F7EE), const Color(0xFF137333)),
+  1 => (
+    tr('Sedang', 'Medium'),
+    const Color(0xFFFFF1DB),
+    const Color(0xFFB25E00),
+  ),
+  _ => (tr('Sulit', 'Hard'), const Color(0xFFFDECEA), const Color(0xFFB3261E)),
+};
+
+class BugList extends StatelessWidget {
+  final Track track;
+  final ValueChanged<int> onOpen;
+  const BugList({super.key, required this.track, required this.onOpen});
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final t = track;
+    final solved = Progress.set('bugs_${t.id}');
+    final frac = t.bugs.isEmpty ? 0.0 : solved.length / t.bugs.length;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+      children: [
+        TrackHeader(track: t, onBack: () => Navigator.pop(context)),
+        const SizedBox(height: 22),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Bug Lab', style: ts(context, 25, FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  Text(
+                    tr(
+                      'Mode Bug Detective ${shortName(t)} — baca kode rusak, temukan penyebabnya.',
+                      '${shortName(t)} Bug Detective mode — read broken code, find the cause.',
+                    ),
+                    style: ts(context, 14, FontWeight.w500, p.sub),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 14),
+            Column(
+              children: [
+                ProgressRing(fraction: frac, size: 68),
+                const SizedBox(height: 6),
+                Text(
+                  tr(
+                    '${solved.length} dari ${t.bugs.length}',
+                    '${solved.length} of ${t.bugs.length}',
+                  ),
+                  style: ts(context, 12.5, FontWeight.w600, p.sub),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        for (var i = 0; i < t.bugs.length; i++) ...[
+          SoftCard(
+            padding: const EdgeInsets.all(14),
+            onTap: () => onOpen(i),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: solved.contains(t.bugs[i].id)
+                        ? const Color(0xFFE6F7EE)
+                        : const Color(0xFFFDECEA),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    solved.contains(t.bugs[i].id)
+                        ? Icons.check_rounded
+                        : Icons.bug_report,
+                    color: solved.contains(t.bugs[i].id)
+                        ? const Color(0xFF137333)
+                        : const Color(0xFFB3261E),
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t.bugs[i].title,
+                        style: ts(context, 15.5, FontWeight.w700),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${tr('Misi', 'Mission')} ${i + 1} · ${shortName(t)}',
+                        style: ts(context, 12.5, FontWeight.w500, p.sub),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: difficulty(i).$2,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    difficulty(i).$1,
+                    style: TextStyle(
+                      color: difficulty(i).$3,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(Icons.chevron_right, color: p.sub),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+}
+
+class BugDetail extends StatefulWidget {
+  final Track track;
+  final int index;
+  final VoidCallback onBack;
+  final ValueChanged<int> onNext;
+  const BugDetail({
+    super.key,
+    required this.track,
+    required this.index,
+    required this.onBack,
+    required this.onNext,
+  });
+  @override
+  State<BugDetail> createState() => _BugDetailState();
+}
+
+class _BugDetailState extends State<BugDetail> {
+  int? selected;
+  bool checked = false;
+  bool showHint = false;
+
+  int? _bugLine(BugCase b) {
+    final m = RegExp(r'[Bb]aris (\d+)').firstMatch(b.options[b.answer]);
+    if (m == null) return null;
+    final n = int.parse(m.group(1)!);
+    return n <= b.code.split('\n').length ? n : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final t = widget.track;
+    final b = t.bugs[widget.index];
+    final solved = Progress.set('bugs_${t.id}');
+    final frac = t.bugs.isEmpty ? 0.0 : solved.length / t.bugs.length;
+    final correct = checked && selected == b.answer;
+    final reveal = checked || showHint;
+    final (diffLabel, diffBg, diffFg) = difficulty(widget.index);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+      children: [
+        Row(
+          children: [
+            CircleIconButton(
+              icon: Icons.arrow_back_ios_new,
+              onTap: widget.onBack,
+            ),
+            Expanded(
+              child: Column(
+                children: [
+                  Text('Bug Lab', style: ts(context, 19, FontWeight.w800)),
+                  Text(
+                    tr('Mode Bug Detective', 'Bug Detective Mode'),
+                    style: ts(context, 12.5, FontWeight.w500, p.sub),
+                  ),
+                ],
+              ),
+            ),
+            Column(
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.local_fire_department,
+                      color: Color(0xFFFF7A1A),
+                      size: 22,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      '${Progress.streak}',
+                      style: ts(context, 17, FontWeight.w800),
+                    ),
+                  ],
+                ),
+                Text('Streak', style: ts(context, 11, FontWeight.w600, p.sub)),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr(
+                      'Misi ${widget.index + 1} dari ${t.bugs.length}',
+                      'Mission ${widget.index + 1} of ${t.bugs.length}',
+                    ),
+                    style: ts(context, 13, FontWeight.w600, p.sub),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    tr('Temukan bug-nya!', 'Find the bug!'),
+                    style: ts(context, 21, FontWeight.w800),
+                  ),
+                  const SizedBox(height: 12),
+                  ThinProgress(fraction: frac, color: teal),
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            ProgressRing(fraction: frac, size: 64),
+          ],
+        ),
+        const SizedBox(height: 20),
+        SoftCard(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                width: 50,
+                height: 50,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFDECEA),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.bug_report,
+                  color: Color(0xFFB3261E),
+                  size: 26,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Bug Detective',
+                      style: ts(context, 16.5, FontWeight.w800),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${shortName(t)} • ${b.title}',
+                      style: ts(context, 13, FontWeight.w500, p.sub),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: diffBg,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  diffLabel,
+                  style: TextStyle(
+                    color: diffFg,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        CodeWindow(
+          code: b.code,
+          file: fileName(t),
+          highlightLine: reveal ? _bugLine(b) : null,
+          showProblemLabel: reveal,
+        ),
+        const SizedBox(height: 20),
+        Text(b.question, style: ts(context, 16.5, FontWeight.w800)),
+        const SizedBox(height: 5),
+        Text(
+          tr(
+            'Perhatikan kode di atas dan pilih jawaban yang tepat!',
+            'Look at the code above and pick the right answer!',
+          ),
+          style: ts(context, 13.5, FontWeight.w500, p.sub),
+        ),
+        const SizedBox(height: 14),
+        for (var i = 0; i < b.options.length; i++) ...[
+          OptionCard(
+            index: i,
+            text: b.options[i],
+            state: !checked
+                ? (selected == i ? OptState.selected : OptState.normal)
+                : i == b.answer
+                ? OptState.correct
+                : i == selected
+                ? OptState.wrong
+                : OptState.normal,
+            onTap: correct
+                ? null
+                : () => setState(() {
+                    selected = i;
+                    checked = false;
+                  }),
+          ),
+          const SizedBox(height: 10),
+        ],
+        if (!correct)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              icon: const Icon(Icons.lightbulb_outline, color: teal),
+              label: Text(
+                tr('Minta petunjuk', 'Ask for a hint'),
+                style: const TextStyle(
+                  color: teal,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onPressed: () => setState(() => showHint = true),
+            ),
+          ),
+        if (showHint && !correct) ...[
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: p.dark ? const Color(0xFF3A3312) : const Color(0xFFFFF7DB),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.lightbulb_rounded,
+                  color: Color(0xFFF2B705),
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    tr('Petunjuk: ${b.hint}', 'Hint: ${b.hint}'),
+                    style: ts(context, 13.5, FontWeight.w600, p.sub),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (checked) ...[
+          FeedbackBanner(
+            ok: correct,
+            text: correct
+                ? tr('Benar! ${b.explain}', 'Correct! ${b.explain}')
+                : tr(
+                    'Hampir! Coba periksa lagi. ${b.explain}',
+                    'Almost! Take another look. ${b.explain}',
+                  ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        GradientButton(
+          label: correct
+              ? (widget.index + 1 < t.bugs.length
+                    ? tr('Misi Berikutnya', 'Next Mission')
+                    : tr('Kembali ke Bug Lab', 'Back to Bug Lab'))
+              : tr('Periksa Jawaban', 'Check Answer'),
+          onPressed: correct
+              ? () => widget.index + 1 < t.bugs.length
+                    ? widget.onNext(widget.index + 1)
+                    : widget.onBack()
+              : selected == null
+              ? null
+              : () async {
+                  setState(() => checked = true);
+                  if (selected == b.answer) {
+                    final s = Progress.set('bugs_${t.id}')..add(b.id);
+                    await Progress.saveSet('bugs_${t.id}', s);
+                    if (mounted) setState(() {});
+                  }
+                },
+        ),
+      ],
     );
   }
 }
@@ -648,59 +3239,141 @@ class _CardsTabState extends State<CardsTab> {
   bool flipped = false;
   @override
   Widget build(BuildContext context) {
+    final p = Pal.of(context);
     final t = widget.track;
     final known = Progress.set('cards_${t.id}');
     final card = t.cards[index % t.cards.length];
+    final frac = t.cards.isEmpty ? 0.0 : known.length / t.cards.length;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
       children: [
-        Text(
-          'Hafalan ${t.name}',
-          style: Theme.of(context).textTheme.titleLarge,
+        TrackHeader(track: t, onBack: () => Navigator.pop(context)),
+        const SizedBox(height: 22),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr('Hafalan ${shortName(t)}', '${shortName(t)} Flashcards'),
+                    style: ts(context, 25, FontWeight.w800),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    tr(
+                      'Flashcard sintaks ${shortName(t)}. Ketuk kartu untuk membalik.',
+                      '${shortName(t)} syntax flashcards. Tap a card to flip it.',
+                    ),
+                    style: ts(context, 14, FontWeight.w500, p.sub),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 14),
+            Column(
+              children: [
+                ProgressRing(fraction: frac, size: 68, color: trackColor(t)),
+                const SizedBox(height: 6),
+                Text(
+                  tr(
+                    '${known.length} dari ${t.cards.length}',
+                    '${known.length} of ${t.cards.length}',
+                  ),
+                  style: ts(context, 12.5, FontWeight.w600, p.sub),
+                ),
+              ],
+            ),
+          ],
         ),
-        Text(
-          'Flashcard sintaks ${t.name}. Ketuk kartu untuk membalik. Sudah hafal: ${known.length} dari ${t.cards.length}.',
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 22),
         InkWell(
           onTap: () => setState(() => flipped = !flipped),
-          child: Card(
-            color: Color(t.colorValue).withValues(alpha: 0.12),
-            child: Container(
-              height: 240,
-              padding: const EdgeInsets.all(20),
-              alignment: Alignment.center,
-              child: flipped
-                  ? SelectableText(
-                      card.back,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 16,
-                        height: 1.5,
-                      ),
+          borderRadius: BorderRadius.circular(24),
+          child: Container(
+            height: 260,
+            padding: const EdgeInsets.all(24),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              gradient: flipped
+                  ? const LinearGradient(
+                      colors: [Color(0xFF0A2536), Color(0xFF0E3A52)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
                     )
-                  : Text(
-                      card.front,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
+                  : trackGradient(t),
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: trackColor(t).withValues(alpha: 0.35),
+                  blurRadius: 20,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  flipped ? Icons.code_rounded : Icons.style_rounded,
+                  color: Colors.white.withValues(alpha: 0.85),
+                  size: 30,
+                ),
+                const SizedBox(height: 16),
+                SelectableText(
+                  flipped ? card.back : card.front,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: t.id == 'javascript' && !flipped
+                        ? navy
+                        : Colors.white,
+                    fontSize: flipped ? 16.5 : 21,
+                    fontWeight: FontWeight.w800,
+                    fontFamily: flipped ? 'monospace' : null,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  flipped
+                      ? tr('Ketuk untuk kembali', 'Tap to flip back')
+                      : tr(
+                          'Ketuk untuk melihat jawaban',
+                          'Tap to see the answer',
+                        ),
+                  style: TextStyle(
+                    color:
+                        (t.id == 'javascript' && !flipped ? navy : Colors.white)
+                            .withValues(alpha: 0.8),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
+        const SizedBox(height: 14),
+        ThinProgress(
+          fraction: ((index % t.cards.length) + 1) / t.cards.length,
+          color: trackColor(t),
+        ),
         const SizedBox(height: 8),
         Text(
-          'Kartu ${(index % t.cards.length) + 1} dari ${t.cards.length}',
+          tr(
+            'Kartu ${(index % t.cards.length) + 1} dari ${t.cards.length}',
+            'Card ${(index % t.cards.length) + 1} of ${t.cards.length}',
+          ),
           textAlign: TextAlign.center,
+          style: ts(context, 13, FontWeight.w600, p.sub),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 18),
         Row(
           children: [
             Expanded(
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.replay),
-                label: const Text('Belum hafal'),
-                onPressed: () async {
+              child: InkWell(
+                onTap: () async {
                   final k = Progress.set('cards_${t.id}')..remove(card.id);
                   await Progress.saveSet('cards_${t.id}', k);
                   setState(() {
@@ -708,13 +3381,33 @@ class _CardsTabState extends State<CardsTab> {
                     flipped = false;
                   });
                 },
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  height: 54,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: p.card,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: p.line),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.replay_rounded, color: p.ink, size: 19),
+                      const SizedBox(width: 8),
+                      Text(
+                        tr('Belum hafal', 'Not yet'),
+                        style: ts(context, 15.5, FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: FilledButton.icon(
-                icon: const Icon(Icons.check),
-                label: const Text('Sudah hafal'),
+              child: GradientButton(
+                label: tr('Sudah hafal', 'I know it'),
                 onPressed: () async {
                   final k = Progress.set('cards_${t.id}')..add(card.id);
                   await Progress.saveSet('cards_${t.id}', k);
@@ -737,73 +3430,170 @@ class PracticeTab extends StatelessWidget {
   const PracticeTab({super.key, required this.track});
   @override
   Widget build(BuildContext context) {
+    final p = Pal.of(context);
     final t = track;
     Widget steps(List<String> items) => Column(
       children: [
         for (var i = 0; i < items.length; i++)
           Padding(
-            padding: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.only(bottom: 12),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CircleAvatar(
-                  radius: 13,
-                  child: Text('${i + 1}', style: const TextStyle(fontSize: 12)),
+                Container(
+                  width: 26,
+                  height: 26,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    gradient: ctaGradient,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    '${i + 1}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(child: Text(items[i])),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    items[i],
+                    style: ts(context, 14, FontWeight.w500, p.sub),
+                  ),
+                ),
               ],
             ),
           ),
       ],
     );
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
       children: [
+        TrackHeader(track: t, onBack: () => Navigator.pop(context)),
+        const SizedBox(height: 22),
         Text(
-          'Praktik Laptop ${t.name}',
-          style: Theme.of(context).textTheme.titleLarge,
+          tr(
+            'Praktik Laptop ${shortName(t)}',
+            '${shortName(t)} Laptop Practice',
+          ),
+          style: ts(context, 25, FontWeight.w800),
         ),
-        const Text(
-          'Di HP kamu belajar konsepnya; praktik menulis dan menjalankan kode dilakukan di laptop, mengikuti tutorial ini.',
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: p.chipBg,
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.laptop_mac, size: 17, color: teal),
+                const SizedBox(width: 8),
+                Text(
+                  tr(
+                    'Belajar di HP, praktik di laptop',
+                    'Learn on phone, practice on laptop',
+                  ),
+                  style: const TextStyle(
+                    color: teal,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        SoftCard(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: p.chipBg,
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: const Icon(
+                      Icons.download_rounded,
+                      color: teal,
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      t.setupTitle,
+                      style: ts(context, 16.5, FontWeight.w800),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              steps(t.setupSteps),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        SoftCard(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      gradient: trackGradient(t),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(
+                      Icons.rocket_launch_rounded,
+                      color: t.id == 'javascript' ? navy : Colors.white,
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      t.projectTitle,
+                      style: ts(context, 16.5, FontWeight.w800),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                t.projectGoal,
+                style: ts(context, 14, FontWeight.w500, p.sub),
+              ),
+              const SizedBox(height: 16),
+              steps(t.projectSteps),
+            ],
+          ),
         ),
         const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  t.setupTitle,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                steps(t.setupSteps),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  t.projectTitle,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 6),
-                Text(t.projectGoal),
-                steps(t.projectSteps),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
         Text(
-          'Praktik per pelajaran ada di halaman tiap pelajaran pada tab Belajar ${t.name}.',
+          tr(
+            'Praktik per pelajaran ada di halaman tiap pelajaran pada tab Belajar ${shortName(t)}.',
+            'Per-lesson practice is on each lesson page in the Learn ${shortName(t)} tab.',
+          ),
+          style: ts(context, 13.5, FontWeight.w500, p.sub),
         ),
       ],
     );
