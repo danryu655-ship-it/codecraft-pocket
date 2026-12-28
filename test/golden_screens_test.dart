@@ -286,4 +286,57 @@ void main() {
     expect(find.text('Sudah selesai ✓'), findsOneWidget);
     await setExampleDone(python, examplesFor(python)[2], false);
   });
+
+  testWidgets('golden Daftar Contoh Coding Python tangga 1-6', (tester) async {
+    final python = tracks.firstWhere((t) => t.id == 'python');
+    await pumpPhone(tester, TrackShell(track: python));
+    expect(find.text('Contoh Coding — Tangga 1–6'), findsOneWidget);
+    expect(find.text('0 dari 6 selesai'), findsOneWidget);
+    await expectLater(
+      find.byType(TrackShell),
+      matchesGoldenFile('goldens/contoh_python.png'),
+    );
+  });
+
+  testWidgets('golden Proyek Mini Python tangga 6 dari kartu Belajar', (
+    tester,
+  ) async {
+    final python = tracks.firstWhere((t) => t.id == 'python');
+    await pumpPhone(tester, TrackShell(track: python));
+    await tester.scrollUntilVisible(
+      find.text('Proyek Mini: Pengelola Nilai Kelas'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('TANGGA 6'), findsOneWidget);
+    expect(find.text('Proyek Mini'), findsOneWidget);
+    final card = find.ancestor(
+      of: find.text('Proyek Mini: Pengelola Nilai Kelas'),
+      matching: find.byType(SoftCard),
+    );
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(find.text('nilai.py'), findsOneWidget);
+    expect(
+      find.textContaining('rata_rata = total / len(siswa)'),
+      findsOneWidget,
+    );
+    await expectLater(
+      find.byType(TrackShell),
+      matchesGoldenFile('goldens/tangga6_python.png'),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Tandai selesai'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tandai selesai'));
+    await tester.pumpAndSettle();
+    expect(Progress.prefs.getBool('pengelola-nilai_python'), isTrue);
+    await setExampleDone(python, examplesFor(python)[5], false);
+  });
 }

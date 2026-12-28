@@ -222,8 +222,15 @@ void main() {
       };
       for (final t in tracks) {
         final list = examplesFor(t);
-        expect(list.length, 3, reason: t.id);
-        expect(list.map((e) => e.step).toList(), [1, 2, 3], reason: t.id);
+        expect(list.length, 6, reason: t.id);
+        expect(list.map((e) => e.step).toList(), [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+        ], reason: t.id);
         final ex = list[1];
         expect(ex.id, expected[t.id]!.$1, reason: t.id);
         expect(ex.level, 'Pemula+', reason: t.id);
@@ -286,8 +293,15 @@ void main() {
       };
       for (final t in tracks) {
         final list = examplesFor(t);
-        expect(list.length, 3, reason: t.id);
-        expect(list.map((e) => e.step).toList(), [1, 2, 3], reason: t.id);
+        expect(list.length, 6, reason: t.id);
+        expect(list.map((e) => e.step).toList(), [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+        ], reason: t.id);
         final ex = list[2];
         expect(ex.id, expected[t.id]!.$1, reason: t.id);
         expect(ex.level, 'Menengah', reason: t.id);
@@ -322,16 +336,113 @@ void main() {
       expect(byId['java']!.code, contains('input.nextInt()'));
       expect(byId['java']!.code, contains('if (harga == 0)'));
       expect(byId['javascript']!.code, contains('id="tambah"'));
-      expect(
-        byId['javascript']!.code,
-        contains('addEventListener("click"'),
-      );
+      expect(byId['javascript']!.code, contains('addEventListener("click"'));
       expect(byId['javascript']!.code, contains('angka >= 10 ? "orange"'));
       expect(byId['rust']!.code, contains('Ordering::Less'));
       expect(byId['rust']!.code, contains('masukan.trim().parse()'));
       expect(byId['rust']!.code, contains('nanos % 100 + 1'));
       // Tanpa crate eksternal: tidak ada rand.
       expect(byId['rust']!.code, isNot(contains('rand::')));
+    },
+  );
+
+  test(
+    'tangga 4-6 lengkap di semua track, kode + run benar, selesai persisten',
+    () async {
+      const expected = {
+        'python': [
+          ('daftar-belanja', 'python daftar.py', 'Total: Rp27000'),
+          ('kasir-warung', 'python kasir.py', 'Total bayar: Rp29000'),
+          ('pengelola-nilai', 'python nilai.py', 'Rata-rata: 75.2'),
+        ],
+        'flutter': [
+          ('daftar-menu', 'flutter run', 'Harga: Rp18000'),
+          ('form-sederhana', 'flutter run', 'Nama tidak boleh kosong'),
+          ('aplikasi-catatan', 'flutter run', 'Belum ada catatan'),
+        ],
+        'java': [
+          (
+            'daftar-nama',
+            'javac DaftarNama.java && java DaftarNama',
+            'Nama berawalan A: 2',
+          ),
+          (
+            'rekening-bank',
+            'javac RekeningBank.java && java RekeningBank',
+            'Saldo akhir: Rp120000',
+          ),
+          (
+            'perpustakaan-mini',
+            'javac PerpustakaanMini.java && java PerpustakaanMini',
+            'Algoritma Dasar dikembalikan',
+          ),
+        ],
+        'javascript': [
+          ('daftar-tugas', 'Buka index.html di browser', 'Beli kopi'),
+          ('data-json', 'Buka index.html di browser', 'Kopi - Rp15000'),
+          ('pencari-cuaca', 'Buka index.html di browser', '31°C'),
+        ],
+        'rust': [
+          ('daftar-belanja', 'cargo run', 'Total: Rp37300.75'),
+          ('struct-produk', 'cargo run', 'Sisa stok 0'),
+          ('pengelola-inventaris', 'cargo run', 'stok menipis'),
+        ],
+      };
+      const levels = ['Menengah+', 'Lanjutan', 'Proyek Mini'];
+      for (final t in tracks) {
+        final list = examplesFor(t);
+        expect(list.length, 6, reason: t.id);
+        expect(list.map((e) => e.step).toList(), [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+        ], reason: t.id);
+        for (var i = 0; i < 3; i++) {
+          final ex = list[3 + i];
+          expect(ex.id, expected[t.id]![i].$1, reason: t.id);
+          expect(ex.level, levels[i], reason: t.id);
+          expect(ex.badge, 'TANGGA ${4 + i}', reason: t.id);
+          expect(ex.runCommand, expected[t.id]![i].$2, reason: t.id);
+          expect(ex.expected, contains(expected[t.id]![i].$3), reason: t.id);
+          expect(ex.summary, isNotEmpty, reason: t.id);
+          expect(ex.explain.length, greaterThanOrEqualTo(4), reason: t.id);
+          expect(ex.steps, isNotEmpty, reason: t.id);
+          expect(ex.challenge, isNotEmpty, reason: t.id);
+          expect(exampleDone(t, ex), isFalse, reason: '${t.id} ${ex.id}');
+          await setExampleDone(t, ex, true);
+          expect(exampleDone(t, ex), isTrue, reason: '${t.id} ${ex.id}');
+          expect(
+            Progress.prefs.getBool('${ex.id}_${t.id}'),
+            isTrue,
+            reason: '${t.id} ${ex.id}',
+          );
+          await setExampleDone(t, ex, false);
+        }
+      }
+      // Isi khas tiap bahasa tidak tertukar.
+      CodeExample ex(String track, int step) =>
+          examplesFor(tracks.firstWhere((t) => t.id == track))[step - 1];
+      expect(ex('python', 4).code, contains('enumerate(belanja, start=1)'));
+      expect(ex('python', 5).code, contains('def cetak_struk(pesanan)'));
+      expect(ex('python', 6).code, contains('rata_rata = total / len(siswa)'));
+      expect(ex('flutter', 4).code, contains('ListView.builder'));
+      expect(ex('flutter', 4).code, contains('Navigator.push'));
+      expect(ex('flutter', 5).code, contains('TextFormField'));
+      expect(ex('flutter', 5).code, contains('Nama tidak boleh kosong'));
+      expect(ex('flutter', 6).code, contains('_catatan.removeAt(i)'));
+      expect(ex('java', 4).code, contains('equalsIgnoreCase'));
+      expect(ex('java', 5).code, contains('class Rekening'));
+      expect(ex('java', 6).code, contains('ArrayList<Buku>'));
+      expect(ex('javascript', 4).code, contains('tugas.splice(i, 1)'));
+      expect(ex('javascript', 5).code, contains('JSON.parse(teksJson)'));
+      expect(ex('javascript', 5).code, contains('JSON.stringify(murah)'));
+      expect(ex('javascript', 6).code, contains('dataCuaca[kota]'));
+      expect(ex('rust', 4).code, contains('Vec<(&str, f64)>'));
+      expect(ex('rust', 5).code, contains('impl Produk'));
+      expect(ex('rust', 6).code, contains('stok menipis'));
     },
   );
 }

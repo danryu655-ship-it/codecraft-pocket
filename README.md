@@ -6,12 +6,13 @@ Aplikasi Android belajar pemrograman: **Belajar Dimanapun** — belajar di HP, p
 
 ![Konsep UI CodeCraft Pocket](docs/concept.webp)
 
-*Konsep UI acuan CodeCraft Pocket — Track Picker, Lesson Screen, dan Bug Lab. Tampilan aplikasi v0.2.3 dibuat mengikuti konsep ini.*
+*Konsep UI acuan CodeCraft Pocket — Track Picker, Lesson Screen, dan Bug Lab. Tampilan aplikasi v0.3.0 dibuat mengikuti konsep ini.*
 
 Pilih satu bahasa — di dalam track, semua tab (Belajar, Ujian, Bug Lab, Hafalan, Praktik) hanya berisi bahasa itu, tidak tercampur.
 
-Track v0.2.3: Python, Dart & Flutter, Java, JavaScript, Rust.
-Tiap track dibuka tangga contoh coding bertahap makin rumit: **Proyek Pertama: Hello World** (Pemula), **Tangga 2** (Pemula+) — Struk Belanja (Python), Kartu Profil (Flutter), Kalkulator Nilai (Java), Struk Belanja Web (JavaScript), Konverter Suhu (Rust) — lalu **Tangga 3** (Menengah) — Tebak Angka (Python), Penghitung Tap (Flutter), Kasir Sederhana (Java), Tombol Penghitung (JavaScript), Tebak Angka (Rust) — berisi contoh kode, penjelasan baris demi baris, dan langkah menjalankannya di laptop. Lalu 10 micro-lesson (tutorial konsep + contoh kode dijelaskan + kuis trace + praktik laptop per pelajaran), 6 kasus Bug Detective, 12 flashcard sintaks, tutorial persiapan laptop, dan 1 proyek mini.
+Track v0.3.0: Python, Dart & Flutter, Java, JavaScript, Rust.
+Tiap track dibuka tangga contoh coding bertahap makin rumit, **tangga 1–6 lengkap** (6 contoh per bahasa, 30 total):
+**Tangga 1 Hello World** (Pemula) · **Tangga 2** (Pemula+) Struk Belanja (Python), Kartu Profil (Flutter), Kalkulator Nilai (Java), Struk Belanja Web (JavaScript), Konverter Suhu (Rust) · **Tangga 3** (Menengah) Tebak Angka (Python), Penghitung Tap (Flutter), Kasir Sederhana (Java), Tombol Penghitung (JavaScript), Tebak Angka (Rust) · **Tangga 4** (Menengah+) Daftar Belanja (Python), Daftar Menu (Flutter), Daftar Nama (Java), Daftar Tugas (JavaScript), Daftar Belanja (Rust) · **Tangga 5** (Lanjutan) Kasir Warung (Python), Form Sederhana (Flutter), Rekening Bank (Java), Data dari JSON (JavaScript), Struct Produk (Rust) · **Tangga 6 Proyek Mini** Pengelola Nilai Kelas (Python), Aplikasi Catatan (Flutter), Perpustakaan Mini (Java), Pencari Cuaca Tiruan (JavaScript), Pengelola Inventaris (Rust) — tiap contoh berisi kode, penjelasan baris demi baris, langkah menjalankannya di laptop, hasil yang diharapkan, dan tantangan kecil. Lalu 10 micro-lesson (tutorial konsep + contoh kode dijelaskan + kuis trace + praktik laptop per pelajaran), 6 kasus Bug Detective, 12 flashcard sintaks, dan tutorial persiapan laptop.
 
 Offline-first, tanpa login, progres + streak + review queue tersimpan lokal per bahasa. Profil bisa diedit (nama, status, warna avatar) dengan UID lokal `CCP-XXXXXX` yang dibuat sekali di perangkat ini. Splash screen logo 10 detik dengan efek loading (ketuk untuk lewati).
 
