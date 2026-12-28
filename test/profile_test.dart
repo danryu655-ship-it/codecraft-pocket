@@ -201,4 +201,68 @@ void main() {
       );
     },
   );
+
+  test(
+    'tangga 2 ada di semua track, kode + run benar, selesai persisten',
+    () async {
+      const expected = {
+        'python': ('struk-belanja', 'python struk.py', 'Rp12200'),
+        'flutter': ('kartu-profil', 'flutter run', 'Sapa Saya'),
+        'java': (
+          'kalkulator-nilai',
+          'javac KalkulatorNilai.java && java KalkulatorNilai',
+          'Huruf: B',
+        ),
+        'javascript': (
+          'struk-belanja-web',
+          'Buka index.html di browser',
+          'bayar Rp37800',
+        ),
+        'rust': ('konverter-suhu', 'cargo run', '212°F = 100.0°C'),
+      };
+      for (final t in tracks) {
+        final list = examplesFor(t);
+        expect(list.length, 2, reason: t.id);
+        expect(list.map((e) => e.step).toList(), [1, 2], reason: t.id);
+        final ex = list[1];
+        expect(ex.id, expected[t.id]!.$1, reason: t.id);
+        expect(ex.level, 'Pemula+', reason: t.id);
+        expect(ex.badge, 'TANGGA 2', reason: t.id);
+        expect(ex.runCommand, expected[t.id]!.$2, reason: t.id);
+        expect(ex.expected, contains(expected[t.id]!.$3), reason: t.id);
+        expect(ex.summary, isNotEmpty, reason: t.id);
+        expect(ex.explain.length, greaterThanOrEqualTo(4), reason: t.id);
+        expect(ex.steps, isNotEmpty, reason: t.id);
+        expect(ex.challenge, isNotEmpty, reason: t.id);
+        // Status selesai per contoh, key terpisah dari Hello World.
+        expect(exampleDone(t, ex), isFalse, reason: t.id);
+        await setExampleDone(t, ex, true);
+        expect(exampleDone(t, ex), isTrue, reason: t.id);
+        expect(
+          Progress.prefs.getBool('${ex.id}_${t.id}'),
+          isTrue,
+          reason: t.id,
+        );
+        await setExampleDone(t, ex, false);
+      }
+      // Isi khas tiap bahasa tidak tertukar.
+      final byId = {for (final t in tracks) t.id: examplesFor(t)[1]};
+      expect(byId['python']!.code, contains('diskon = total * 10 // 100'));
+      expect(byId['python']!.code, contains('f"Kembalian: Rp{kembalian}"'));
+      expect(byId['flutter']!.code, contains('class ProfileCard'));
+      expect(byId['flutter']!.code, contains('CircleAvatar'));
+      expect(byId['flutter']!.code, contains('showSnackBar'));
+      expect(byId['java']!.code, contains('else if (nilai >= 80)'));
+      expect(byId['java']!.code, contains('nilai >= 70 ? "Lulus"'));
+      expect(byId['javascript']!.code, contains('id="struk"'));
+      expect(
+        byId['javascript']!.code,
+        contains('document.getElementById("struk")'),
+      );
+      expect(byId['javascript']!.code, contains(r'bayar Rp${bayar}'));
+      expect(byId['rust']!.code, contains('fn celsius_ke_fahrenheit'));
+      expect(byId['rust']!.code, contains('fn fahrenheit_ke_celsius'));
+      expect(byId['rust']!.code, contains('while celsius <= 100'));
+    },
+  );
 }

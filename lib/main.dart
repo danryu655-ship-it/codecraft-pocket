@@ -1985,8 +1985,8 @@ class _BerandaTabState extends State<BerandaTab> {
         const SizedBox(height: 8),
         Text(
           tr(
-            'Belajar Dimanapun · v0.2.1 — offline-first, tanpa login. Progres tersimpan di HP ini per bahasa.',
-            'Learn Anywhere · v0.2.1 — offline-first, no login. Progress is saved on this phone per language.',
+            'Belajar Dimanapun · v0.2.2 — offline-first, tanpa login. Progres tersimpan di HP ini per bahasa.',
+            'Learn Anywhere · v0.2.2 — offline-first, no login. Progress is saved on this phone per language.',
           ),
           textAlign: TextAlign.center,
           style: ts(context, 12, FontWeight.w500, p.sub),
@@ -2523,7 +2523,7 @@ class _ProfilTabState extends State<ProfilTab> {
         ),
         const SizedBox(height: 22),
         Text(
-          'CodeCraft Pocket v0.2.1',
+          'CodeCraft Pocket v0.2.2',
           textAlign: TextAlign.center,
           style: ts(context, 12.5, FontWeight.w600, p.sub),
         ),
@@ -2789,12 +2789,14 @@ class TrackShell extends StatefulWidget {
   final int initialTab;
   final int? initialLesson;
   final int? initialBug;
+  final int? initialExample;
   const TrackShell({
     super.key,
     required this.track,
     this.initialTab = 0,
     this.initialLesson,
     this.initialBug,
+    this.initialExample,
   });
   @override
   State<TrackShell> createState() => _TrackShellState();
@@ -2804,13 +2806,19 @@ class _TrackShellState extends State<TrackShell> {
   late int tab;
   int? lessonIdx;
   int? bugIdx;
-  bool helloOpen = false;
+  CodeExample? openExample;
   @override
   void initState() {
     super.initState();
     tab = widget.initialTab;
     lessonIdx = widget.initialLesson;
     bugIdx = widget.initialBug;
+    final examples = examplesFor(widget.track);
+    if (widget.initialExample != null &&
+        widget.initialExample! >= 0 &&
+        widget.initialExample! < examples.length) {
+      openExample = examples[widget.initialExample!];
+    }
   }
 
   @override
@@ -2818,11 +2826,11 @@ class _TrackShellState extends State<TrackShell> {
     final t = widget.track;
     final Widget page = switch (tab) {
       0 =>
-        helloOpen && helloExample(t) != null
+        openExample != null
             ? HelloExamplePage(
                 track: t,
-                example: helloExample(t)!,
-                onBack: () => setState(() => helloOpen = false),
+                example: openExample!,
+                onBack: () => setState(() => openExample = null),
               )
             : lessonIdx != null
             ? LessonDetail(
@@ -2836,7 +2844,7 @@ class _TrackShellState extends State<TrackShell> {
             : LearnList(
                 track: t,
                 onOpen: (i) => setState(() => lessonIdx = i),
-                onOpenHello: () => setState(() => helloOpen = true),
+                onOpenExample: (ex) => setState(() => openExample = ex),
               ),
       1 => QuizList(
         track: t,
@@ -2864,7 +2872,7 @@ class _TrackShellState extends State<TrackShell> {
         index: tab,
         onTap: (i) => setState(() {
           tab = i;
-          if (i == 0) helloOpen = false;
+          if (i == 0) openExample = null;
         }),
         items: [
           (Icons.menu_book_rounded, tr('Belajar', 'Learn')),
@@ -2922,8 +2930,13 @@ class TrackHeader extends StatelessWidget {
 // tidak pernah muncul di track ini.
 class CodeExample {
   final String id;
+  final int step;
   final String title;
+  final String titleEn;
   final String level;
+  final String levelEn;
+  final String summary;
+  final String summaryEn;
   final String file;
   final String code;
   final String goal;
@@ -2934,8 +2947,13 @@ class CodeExample {
   final String challenge;
   const CodeExample({
     required this.id,
+    this.step = 1,
     required this.title,
+    this.titleEn = 'First Project: Hello World',
     required this.level,
+    this.levelEn = 'Beginner',
+    this.summary = '',
+    this.summaryEn = '',
     required this.file,
     required this.code,
     required this.goal,
@@ -2945,6 +2963,9 @@ class CodeExample {
     required this.expected,
     required this.challenge,
   });
+
+  String get badge => step == 1 ? 'MULAI DARI SINI' : 'TANGGA $step';
+  String get badgeEn => step == 1 ? 'START HERE' : 'STEP $step';
 }
 
 const codeExamples = <String, List<CodeExample>>{
@@ -2969,6 +2990,36 @@ const codeExamples = <String, List<CodeExample>>{
       runCommand: 'python hello.py',
       expected: 'Hello, World!',
       challenge: 'Ubah teksnya jadi namamu, misalnya print("Hello, Danryu!"), simpan, lalu jalankan lagi.',
+    ),
+    CodeExample(
+      id: 'struk-belanja',
+      step: 2,
+      title: 'Tangga 2: Struk Belanja',
+      titleEn: 'Step 2: Shopping Receipt',
+      level: 'Pemula+',
+      levelEn: 'Beginner+',
+      summary: 'Variabel + f-string: hitung total belanja, diskon 10%, dan kembalian seperti struk kasir.',
+      summaryEn: 'Variables + f-strings: calculate a shopping total, a 10% discount, and the change like a cashier receipt.',
+      file: 'struk.py',
+      code: 'harga_kopi = 15000\njumlah_kopi = 2\nharga_roti = 12000\n\ntotal = harga_kopi * jumlah_kopi + harga_roti\ndiskon = total * 10 // 100\nbayar = total - diskon\nuang = 50000\nkembalian = uang - bayar\n\nprint("=== Struk Belanja ===")\nprint(f"Kopi x{jumlah_kopi}: Rp{harga_kopi * jumlah_kopi}")\nprint(f"Roti: Rp{harga_roti}")\nprint(f"Total: Rp{total}")\nprint(f"Diskon 10%: -Rp{diskon}")\nprint(f"Bayar: Rp{bayar}")\nprint(f"Uang: Rp{uang}")\nprint(f"Kembalian: Rp{kembalian}")',
+      goal: 'Membuat struk belanja sederhana: variabel menyimpan harga, Python menghitung total, diskon 10%, dan kembalian, lalu f-string mencetaknya rapi.',
+      explain: [
+        'harga_kopi, jumlah_kopi, dan harga_roti adalah variabel berisi angka (int).',
+        'total = 15000 * 2 + 12000, hasilnya 42000. Perkalian dikerjakan sebelum penjumlahan.',
+        'diskon = total * 10 // 100 menghasilkan 4200. Tanda // adalah pembagian bulat, jadi hasilnya tetap int.',
+        'bayar = 42000 - 4200 = 37800, lalu kembalian = 50000 - 37800 = 12200.',
+        'f"Total: Rp{total}" adalah f-string: nilai variabel di dalam { } disisipkan ke teks.',
+        'Setiap print(...) mencetak satu baris struk.',
+      ],
+      steps: [
+        'Di laptop, buat file baru bernama struk.py.',
+        'Isi file dengan kode di atas, lalu simpan.',
+        'Buka terminal di folder file itu dan jalankan perintah run di bawah.',
+        'Bandingkan angka strukmu dengan hasil yang diharapkan.',
+      ],
+      runCommand: 'python struk.py',
+      expected: '=== Struk Belanja ===\nKopi x2: Rp30000\nRoti: Rp12000\nTotal: Rp42000\nDiskon 10%: -Rp4200\nBayar: Rp37800\nUang: Rp50000\nKembalian: Rp12200',
+      challenge: 'Tambahkan barang ketiga, misalnya harga_teh = 8000, masukkan ke total, lalu tebak dulu total, diskon, dan kembaliannya sebelum menjalankan.',
     ),
   ],
   'flutter': [
@@ -2996,6 +3047,37 @@ const codeExamples = <String, List<CodeExample>>{
           'Aplikasi terbuka dengan tulisan Hello, World! di tengah layar.',
       challenge: "Ubah teksnya jadi namamu, misalnya Text('Hello, Danryu!'), simpan, lalu tekan r di terminal untuk hot reload.",
     ),
+    CodeExample(
+      id: 'kartu-profil',
+      step: 2,
+      title: 'Tangga 2: Kartu Profil',
+      titleEn: 'Step 2: Profile Card',
+      level: 'Pemula+',
+      levelEn: 'Beginner+',
+      summary: 'StatelessWidget: susun avatar lingkaran, nama, status, dan tombol jadi satu kartu profil.',
+      summaryEn: 'StatelessWidget: arrange a circular avatar, name, status, and button into one profile card.',
+      file: 'main.dart',
+      code: "import 'package:flutter/material.dart';\n\nvoid main() {\n  runApp(const MyApp());\n}\n\nclass MyApp extends StatelessWidget {\n  const MyApp({super.key});\n  @override\n  Widget build(BuildContext context) {\n    return const MaterialApp(\n      home: Scaffold(\n        body: Center(child: ProfileCard()),\n      ),\n    );\n  }\n}\n\nclass ProfileCard extends StatelessWidget {\n  const ProfileCard({super.key});\n  @override\n  Widget build(BuildContext context) {\n    return Card(\n      margin: const EdgeInsets.all(24),\n      child: Padding(\n        padding: const EdgeInsets.all(24),\n        child: Column(\n          mainAxisSize: MainAxisSize.min,\n          children: [\n            const CircleAvatar(\n              radius: 40,\n              backgroundColor: Colors.teal,\n              child: Text(\n                'D',\n                style: TextStyle(fontSize: 32, color: Colors.white),\n              ),\n            ),\n            const SizedBox(height: 16),\n            const Text(\n              'Danryu',\n              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),\n            ),\n            const SizedBox(height: 4),\n            const Text('Calon Developer'),\n            const SizedBox(height: 16),\n            ElevatedButton(\n              onPressed: () {\n                ScaffoldMessenger.of(context).showSnackBar(\n                  const SnackBar(content: Text('Halo dari kartu profil!')),\n                );\n              },\n              child: const Text('Sapa Saya'),\n            ),\n          ],\n        ),\n      ),\n    );\n  }\n}",
+      goal: 'Membuat kartu profil pertamamu: widget StatelessWidget buatan sendiri berisi avatar lingkaran, nama, status, dan tombol. Tombolnya baru menampilkan pesan SnackBar — aksi yang mengubah tampilan menyusul di tangga berikutnya saat belajar StatefulWidget.',
+      explain: [
+        'ProfileCard adalah StatelessWidget buatan sendiri: satu widget utuh yang bisa dipakai ulang, tampilannya tetap.',
+        'Card memberi kotak bertepi membulat dengan bayangan; Padding memberi jarak 24 di dalam kartu.',
+        'Column menyusun isinya ke bawah; mainAxisSize.min membuat kartu setinggi isinya saja.',
+        'CircleAvatar adalah lingkaran avatar; huruf D di dalamnya inisial nama.',
+        'Text nama memakai TextStyle besar dan bold, Text status ukuran biasa di bawahnya.',
+        'SizedBox adalah jarak kosong antar widget.',
+        'ElevatedButton menjalankan onPressed saat ditekan; ScaffoldMessenger menampilkan SnackBar pesan kecil di bawah layar. Aksi asli yang mengubah data menyusul di tangga berikutnya.',
+      ],
+      steps: [
+        'Di laptop, buat proyek: flutter create kartu_profil lalu masuk foldernya.',
+        'Buka lib/main.dart, hapus isinya, ganti dengan kode di atas, simpan.',
+        'Jalankan perintah run di bawah, lalu pilih HP/emulator tujuan.',
+        'Tekan tombol Sapa Saya dan lihat pesan yang muncul di bawah layar.',
+      ],
+      runCommand: 'flutter run',
+      expected: 'Kartu di tengah layar berisi avatar lingkaran D, nama Danryu, status Calon Developer, dan tombol Sapa Saya. Menekan tombol menampilkan pesan "Halo dari kartu profil!" di bawah layar.',
+      challenge: 'Ganti nama, inisial, dan status jadi milikmu, lalu ubah warna avatar dari Colors.teal ke warna lain, misalnya Colors.orange. Simpan dan tekan r untuk hot reload.',
+    ),
   ],
   'java': [
     CodeExample(
@@ -3020,6 +3102,36 @@ const codeExamples = <String, List<CodeExample>>{
       expected: 'Hello, World!',
       challenge: 'Ubah teksnya jadi namamu, misalnya System.out.println("Hello, Danryu!");, simpan, kompilasi dan jalankan lagi.',
     ),
+    CodeExample(
+      id: 'kalkulator-nilai',
+      step: 2,
+      title: 'Tangga 2: Kalkulator Nilai',
+      titleEn: 'Step 2: Grade Calculator',
+      level: 'Pemula+',
+      levelEn: 'Beginner+',
+      summary: 'Variabel + if/else: ubah nilai angka jadi huruf A–E dan tentukan lulus atau tidak.',
+      summaryEn: 'Variables + if/else: turn a numeric score into an A–E grade and decide pass or fail.',
+      file: 'KalkulatorNilai.java',
+      code: 'public class KalkulatorNilai {\n    public static void main(String[] args) {\n        int nilai = 82;\n        String huruf;\n\n        if (nilai >= 90) {\n            huruf = "A";\n        } else if (nilai >= 80) {\n            huruf = "B";\n        } else if (nilai >= 70) {\n            huruf = "C";\n        } else if (nilai >= 60) {\n            huruf = "D";\n        } else {\n            huruf = "E";\n        }\n\n        String status = nilai >= 70 ? "Lulus" : "Tidak lulus";\n\n        System.out.println("Nilai: " + nilai);\n        System.out.println("Huruf: " + huruf);\n        System.out.println("Status: " + status);\n    }\n}',
+      goal: 'Mengubah nilai angka menjadi huruf A–E dengan rangkaian if / else if / else, lalu menentukan status lulus (nilai 70 ke atas).',
+      explain: [
+        'int nilai = 82 menyimpan nilai angka; String huruf disiapkan untuk menampung hasil hurufnya.',
+        'if memeriksa dari batas tertinggi: 82 tidak mencapai 90, jadi lanjut ke else if berikutnya.',
+        '82 >= 80 benar, maka huruf = "B" dan sisa cabang di bawahnya dilewati.',
+        'Batasnya: A mulai 90, B mulai 80, C mulai 70, D mulai 60, di bawah 60 adalah E.',
+        'nilai >= 70 ? "Lulus" : "Tidak lulus" adalah if singkat (ternary): pilih teks pertama bila benar, teks kedua bila salah.',
+        'Tanda + menggabungkan teks dengan nilai variabel saat dicetak println.',
+      ],
+      steps: [
+        'Di laptop, buat file baru bernama KalkulatorNilai.java (huruf besar-kecil harus persis).',
+        'Isi file dengan kode di atas, lalu simpan.',
+        'Di terminal folder itu, kompilasi lalu jalankan dengan perintah di bawah.',
+        'Coba ganti nilai jadi 95, 65, dan 40, jalankan lagi tiap kali.',
+      ],
+      runCommand: 'javac KalkulatorNilai.java && java KalkulatorNilai',
+      expected: 'Nilai: 82\nHuruf: B\nStatus: Lulus',
+      challenge: 'Ubah nilai jadi 58 dan tebak dulu huruf serta statusnya sebelum menjalankan. Lalu ubah batas lulus dari 70 menjadi 75 dan lihat bedanya pada nilai 72.',
+    ),
   ],
   'javascript': [
     CodeExample(
@@ -3042,6 +3154,36 @@ const codeExamples = <String, List<CodeExample>>{
       runCommand: 'node hello.js',
       expected: 'Hello, World!',
       challenge: 'Ubah teksnya jadi namamu, misalnya console.log("Hello, Danryu!");, simpan, lalu jalankan lagi.',
+    ),
+    CodeExample(
+      id: 'struk-belanja-web',
+      step: 2,
+      title: 'Tangga 2: Struk Belanja Web',
+      titleEn: 'Step 2: Web Shopping Receipt',
+      level: 'Pemula+',
+      levelEn: 'Beginner+',
+      summary: 'Template literal: hitung total belanja lalu tampilkan langsung di halaman web, bukan konsol.',
+      summaryEn: 'Template literals: calculate a shopping total and show it directly on a web page, not the console.',
+      file: 'index.html',
+      code: '<!DOCTYPE html>\n<html lang="id">\n<head>\n  <meta charset="UTF-8">\n  <title>Struk Belanja</title>\n</head>\n<body>\n  <h1>Struk Belanja</h1>\n  <p id="struk"></p>\n\n  <script>\n    const hargaKopi = 15000;\n    const jumlahKopi = 2;\n    const hargaRoti = 12000;\n\n    const total = hargaKopi * jumlahKopi + hargaRoti;\n    const diskon = total * 10 / 100;\n    const bayar = total - diskon;\n\n    document.getElementById("struk").textContent =\n      `Total Rp\${total} - diskon Rp\${diskon} = bayar Rp\${bayar}`;\n  </script>\n</body>\n</html>',
+      goal: 'Membuat halaman web pertama yang menghitung sendiri: JavaScript menghitung total, diskon 10%, dan bayar, lalu template literal menampilkannya langsung di halaman.',
+      explain: [
+        '<p id="struk"></p> adalah paragraf kosong berlabel id "struk" — tempat hasil akan ditulis.',
+        'Kode JavaScript tinggal di dalam <script> ... </script> di halaman yang sama.',
+        'const menyimpan harga yang tetap; total = 15000 * 2 + 12000 = 42000.',
+        'diskon = total * 10 / 100 menghasilkan 4200, bayar = 42000 - 4200 = 37800.',
+        'document.getElementById("struk") mencari elemen ber-id struk; id di HTML dan di JavaScript wajib sama persis.',
+        '.textContent = ... mengisi teks elemen itu dengan template literal backtick, variabel disisipkan lewat \${...}.',
+      ],
+      steps: [
+        'Di laptop, buat file baru bernama index.html.',
+        'Isi file dengan kode di atas, lalu simpan.',
+        'Klik dua kali file index.html agar terbuka di browser.',
+        'Lihat tulisan struk di bawah judul; ubah harga lalu refresh halaman untuk melihat hasil baru.',
+      ],
+      runCommand: 'Buka index.html di browser',
+      expected: 'Di halaman tampil judul Struk Belanja dan tulisan: Total Rp42000 - diskon Rp4200 = bayar Rp37800',
+      challenge: 'Tambahkan barang ketiga, misalnya const hargaTeh = 8000, masukkan ke total, simpan, lalu refresh browser dan periksa angka barunya.',
     ),
   ],
   'rust': [
@@ -3066,6 +3208,36 @@ const codeExamples = <String, List<CodeExample>>{
       expected: 'Hello, world!',
       challenge: 'Ubah teksnya jadi namamu, misalnya println!("Hello, Danryu!");, simpan, lalu cargo run lagi.',
     ),
+    CodeExample(
+      id: 'konverter-suhu',
+      step: 2,
+      title: 'Tangga 2: Konverter Suhu',
+      titleEn: 'Step 2: Temperature Converter',
+      level: 'Pemula+',
+      levelEn: 'Beginner+',
+      summary: 'Variabel + fungsi: ubah Celsius ke Fahrenheit dan sebaliknya, cetak tabel 0–100.',
+      summaryEn: 'Variables + functions: convert Celsius to Fahrenheit and back, print a 0–100 table.',
+      file: 'main.rs',
+      code: 'fn celsius_ke_fahrenheit(c: f64) -> f64 {\n    c * 9.0 / 5.0 + 32.0\n}\n\nfn fahrenheit_ke_celsius(f: f64) -> f64 {\n    (f - 32.0) * 5.0 / 9.0\n}\n\nfn main() {\n    let mut celsius = 0;\n    while celsius <= 100 {\n        let fahrenheit = celsius_ke_fahrenheit(celsius as f64);\n        println!("{}°C = {:.1}°F", celsius, fahrenheit);\n        celsius += 10;\n    }\n\n    let balik = fahrenheit_ke_celsius(212.0);\n    println!("212°F = {:.1}°C", balik);\n}',
+      goal: 'Membuat fungsi sendiri di Rust untuk mengubah suhu dua arah, lalu mencetak tabel Celsius 0 sampai 100 beserta Fahrenheit-nya.',
+      explain: [
+        'fn celsius_ke_fahrenheit(c: f64) -> f64 adalah fungsi: menerima angka desimal c, mengembalikan f64.',
+        'Baris terakhir fungsi tanpa titik koma adalah nilai yang dikembalikan: c * 9.0 / 5.0 + 32.0.',
+        'Fungsi sebaliknya mengurangi 32 dulu, lalu kali 5.0 / 9.0 — urutan kurungnya penting.',
+        'let mut celsius = 0 boleh berubah karena ada mut; while mengulang selama celsius <= 100.',
+        'celsius as f64 mengubah angka bulat jadi desimal agar cocok dengan parameter fungsi.',
+        'println!("{}°C = {:.1}°F", ...) mencetak dengan satu angka di belakang koma; celsius += 10 naik sepuluh tiap putaran.',
+      ],
+      steps: [
+        'Di laptop, buat proyek: cargo new konverter_suhu lalu masuk foldernya.',
+        'Buka src/main.rs, ganti isinya dengan kode di atas, simpan.',
+        'Jalankan perintah run di bawah.',
+        'Periksa tabelnya: 0°C = 32.0°F di baris pertama dan 100°C = 212.0°F menjelang akhir.',
+      ],
+      runCommand: 'cargo run',
+      expected: '0°C = 32.0°F\n10°C = 50.0°F\n20°C = 68.0°F\n...\n100°C = 212.0°F\n212°F = 100.0°C',
+      challenge: 'Ubah celsius += 10 menjadi celsius += 5 agar tabelnya lebih rapat, lalu tambahkan baris konversi suhu badan 37°C sebelum tabel.',
+    ),
   ],
 };
 
@@ -3075,8 +3247,9 @@ CodeExample? helloExample(Track t) {
   return list.isEmpty ? null : list.first;
 }
 
-/// Status selesai contoh disimpan terpisah (hello_trackId) agar
-/// hitungan progres pelajaran lama tidak berubah.
+/// Status selesai contoh disimpan terpisah per contoh
+/// (`<exampleId>_<trackId>`, mis. hello_python yang lama tetap dipakai)
+/// agar hitungan progres pelajaran lama tidak berubah.
 bool exampleDone(Track t, CodeExample e) =>
     Progress.prefs.getBool('${e.id}_${t.id}') ?? false;
 
@@ -3086,12 +3259,12 @@ Future<void> setExampleDone(Track t, CodeExample e, bool done) =>
 class LearnList extends StatelessWidget {
   final Track track;
   final ValueChanged<int> onOpen;
-  final VoidCallback onOpenHello;
+  final ValueChanged<CodeExample> onOpenExample;
   const LearnList({
     super.key,
     required this.track,
     required this.onOpen,
-    required this.onOpenHello,
+    required this.onOpenExample,
   });
   @override
   Widget build(BuildContext context) {
@@ -3166,15 +3339,14 @@ class LearnList extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 20),
-        if (helloExample(t) != null) ...[
+        for (final ex in examplesFor(t)) ...[
           Builder(
             builder: (context) {
-              final ex = helloExample(t)!;
-              final doneHello = exampleDone(t, ex);
+              final doneEx = exampleDone(t, ex);
               return SoftCard(
                 padding: const EdgeInsets.all(16),
                 borderColor: trackColor(t).withValues(alpha: 0.45),
-                onTap: onOpenHello,
+                onTap: () => onOpenExample(ex),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -3199,7 +3371,7 @@ class LearnList extends StatelessWidget {
                                       borderRadius: BorderRadius.circular(99),
                                     ),
                                     child: Text(
-                                      tr('MULAI DARI SINI', 'START HERE'),
+                                      tr(ex.badge, ex.badgeEn),
                                       style: const TextStyle(
                                         color: Colors.white,
                                         fontSize: 10,
@@ -3218,7 +3390,7 @@ class LearnList extends StatelessWidget {
                                       borderRadius: BorderRadius.circular(99),
                                     ),
                                     child: Text(
-                                      tr(ex.level, 'Beginner'),
+                                      tr(ex.level, ex.levelEn),
                                       style: TextStyle(
                                         color: teal,
                                         fontSize: 10,
@@ -3226,7 +3398,7 @@ class LearnList extends StatelessWidget {
                                       ),
                                     ),
                                   ),
-                                  if (doneHello)
+                                  if (doneEx)
                                     Container(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 8,
@@ -3260,15 +3432,17 @@ class LearnList extends StatelessWidget {
                               ),
                               const SizedBox(height: 7),
                               Text(
-                                tr(ex.title, 'First Project: Hello World'),
+                                tr(ex.title, ex.titleEn),
                                 style: ts(context, 16.5, FontWeight.w800),
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                tr(
-                                  'Contoh proyek pertamamu di ${shortName(t)} — kode, penjelasan, dan cara menjalankannya di laptop.',
-                                  'Your first ${shortName(t)} project example — code, explanation, and how to run it on a laptop.',
-                                ),
+                                ex.summary.isNotEmpty
+                                    ? tr(ex.summary, ex.summaryEn)
+                                    : tr(
+                                        'Contoh proyek pertamamu di ${shortName(t)} — kode, penjelasan, dan cara menjalankannya di laptop.',
+                                        'Your first ${shortName(t)} project example — code, explanation, and how to run it on a laptop.',
+                                      ),
                                 style: ts(
                                   context,
                                   12.5,
@@ -3450,7 +3624,7 @@ class _HelloExamplePageState extends State<HelloExamplePage> {
                 borderRadius: BorderRadius.all(Radius.circular(8)),
               ),
               child: Text(
-                tr('MULAI DARI SINI', 'START HERE'),
+                tr(ex.badge, ex.badgeEn),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 11,
@@ -3467,7 +3641,7 @@ class _HelloExamplePageState extends State<HelloExamplePage> {
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
-                tr(ex.level, 'Beginner'),
+                tr(ex.level, ex.levelEn),
                 style: const TextStyle(
                   color: teal,
                   fontSize: 11,
@@ -3510,10 +3684,7 @@ class _HelloExamplePageState extends State<HelloExamplePage> {
           ],
         ),
         const SizedBox(height: 12),
-        Text(
-          tr(ex.title, 'First Project: Hello World'),
-          style: ts(context, 25, FontWeight.w800),
-        ),
+        Text(tr(ex.title, ex.titleEn), style: ts(context, 25, FontWeight.w800)),
         const SizedBox(height: 8),
         Text(ex.goal, style: ts(context, 14, FontWeight.w500, p.sub)),
         _sectionTitle(tr('Kode proyek', 'Project code')),

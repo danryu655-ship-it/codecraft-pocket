@@ -189,7 +189,7 @@ void main() {
     await pumpPhone(tester, TrackShell(track: flutter));
     expect(find.text('Proyek Pertama: Hello World'), findsOneWidget);
     expect(find.text('MULAI DARI SINI'), findsOneWidget);
-    await tester.tap(find.text('Buka Proyek →'));
+    await tester.tap(find.text('Buka Proyek →').first);
     await tester.pumpAndSettle();
     expect(find.text('Kode proyek'), findsOneWidget);
     expect(find.text('main.dart'), findsOneWidget);
@@ -197,5 +197,44 @@ void main() {
       find.byType(TrackShell),
       matchesGoldenFile('goldens/hello_world.png'),
     );
+  });
+
+  testWidgets('golden Tangga 2 Python dari kartu Belajar', (tester) async {
+    final python = tracks.firstWhere((t) => t.id == 'python');
+    await pumpPhone(tester, TrackShell(track: python));
+    // Kartu contoh berurutan: Hello World dulu, lalu tangga 2.
+    expect(find.text('Proyek Pertama: Hello World'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Tangga 2: Struk Belanja'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Tangga 2: Struk Belanja'), findsOneWidget);
+    expect(find.text('TANGGA 2'), findsOneWidget);
+    expect(find.text('Pemula+'), findsOneWidget);
+    await tester.ensureVisible(find.text('Buka Proyek →').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buka Proyek →').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Tangga 2: Struk Belanja'), findsOneWidget);
+    expect(find.text('struk.py'), findsOneWidget);
+    expect(find.textContaining('harga_kopi = 15000'), findsOneWidget);
+    await expectLater(
+      find.byType(TrackShell),
+      matchesGoldenFile('goldens/tangga2_python.png'),
+    );
+    // Tandai selesai persisten per contoh.
+    await tester.scrollUntilVisible(
+      find.text('Tandai selesai'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tandai selesai'));
+    await tester.pumpAndSettle();
+    expect(Progress.prefs.getBool('struk-belanja_python'), isTrue);
+    expect(find.text('Sudah selesai ✓'), findsOneWidget);
+    await setExampleDone(python, examplesFor(python)[1], false);
   });
 }
