@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -7,7 +9,7 @@ import 'models.dart';
 import 'data.dart';
 
 final settingsTick = ValueNotifier<int>(0);
-bool get isEn => Progress.prefs.getString('lang') == 'en';
+bool get isEn => Progress.ready && Progress.prefs.getString('lang') == 'en';
 String tr(String id, String en) => isEn ? en : id;
 
 // ---------- Palet konsep ----------
@@ -115,6 +117,7 @@ class Progress {
   static bool ready = false;
   static Future<void> init() async {
     prefs = await SharedPreferences.getInstance();
+    await Profile.ensureUid();
     ready = true;
     settingsTick.value++;
   }
@@ -133,6 +136,83 @@ class Progress {
     final yKey = '${y.year}-${y.month}-${y.day}';
     await prefs.setInt('streak', last == yKey ? streak + 1 : 1);
     await prefs.setString('lastDay', todayKey);
+  }
+}
+
+/// Profil pengguna lokal (tanpa login/akun server).
+/// Nama/status/warna bisa diedit; UID dibuat sekali dan tidak berubah
+/// saat profil diedit. Hapus data/reinstall total = UID baru.
+class Profile {
+  static const colors = <Color>[
+    Color(0xFF00A9CE), // teal
+    Color(0xFF1E88E5), // biru
+    Color(0xFFF57C00), // oranye
+    Color(0xFFF9C51C), // kuning
+    Color(0xFFE53935), // merah
+    Color(0xFF8E24AA), // ungu
+    Color(0xFF43A047), // hijau
+  ];
+
+  static String get name {
+    final v = Progress.prefs.getString('profile_name')?.trim() ?? '';
+    return v.isEmpty ? 'Danryu' : v;
+  }
+
+  static String get title {
+    final v = Progress.prefs.getString('profile_title')?.trim() ?? '';
+    return v.isEmpty ? tr('Calon Developer', 'Future Developer') : v;
+  }
+
+  static int get colorIndex {
+    final v = Progress.prefs.getInt('profile_color') ?? 0;
+    return v.clamp(0, colors.length - 1);
+  }
+
+  static Color get color => colors[colorIndex];
+
+  static String get initial {
+    final n = name.trim();
+    return n.isEmpty ? 'D' : n[0].toUpperCase();
+  }
+
+  static final _uidPattern = RegExp(r'^CCP-[A-HJ-NP-Z2-9]{6}$');
+
+  static bool isValidUid(String? v) => v != null && _uidPattern.hasMatch(v);
+
+  /// Buat UID baru `CCP-XXXXXX` tanpa karakter ambigu 0/O/1/I.
+  static String generateUid([math.Random? random]) {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final r = random ?? math.Random.secure();
+    final code = List.generate(
+      6,
+      (_) => alphabet[r.nextInt(alphabet.length)],
+    ).join();
+    return 'CCP-$code';
+  }
+
+  /// Ambil UID tersimpan; buat + simpan sekali bila belum ada/tidak valid.
+  static Future<String> ensureUid() async {
+    final existing = Progress.prefs.getString('profile_uid');
+    if (isValidUid(existing)) return existing!;
+    final uid = generateUid();
+    await Progress.prefs.setString('profile_uid', uid);
+    return uid;
+  }
+
+  static String get uid => Progress.prefs.getString('profile_uid') ?? '';
+
+  static Future<void> save({
+    required String name,
+    required String title,
+    required int colorIndex,
+  }) async {
+    await Progress.prefs.setString('profile_name', name.trim());
+    await Progress.prefs.setString('profile_title', title.trim());
+    await Progress.prefs.setInt(
+      'profile_color',
+      colorIndex.clamp(0, colors.length - 1),
+    );
+    settingsTick.value++;
   }
 }
 
@@ -185,6 +265,11 @@ class CodeCraftApp extends StatelessWidget {
   }
 }
 
+/// Splash in-app 10 detik (keputusan user) dengan efek loading;
+/// init profil/UID/progres jalan di belakangnya, ketuk untuk lewati
+/// setelah init selesai.
+const splashDuration = Duration(seconds: 10);
+
 class BootPage extends StatefulWidget {
   const BootPage({super.key});
   @override
@@ -192,20 +277,258 @@ class BootPage extends StatefulWidget {
 }
 
 class _BootPageState extends State<BootPage> {
-  bool ready = false;
+  bool _initDone = false;
+  bool _skipRequested = false;
+  bool _done = false;
+  Timer? _timer;
+
   @override
   void initState() {
     super.initState();
     Progress.init().then((_) async {
       await Progress.touchStreak();
-      if (mounted) setState(() => ready = true);
+      _initDone = true;
+      if (_skipRequested || _timer?.isActive == false) _finish();
+    });
+    _timer = Timer(splashDuration, () {
+      if (_initDone) _finish();
     });
   }
 
+  void _finish() {
+    if (_done || !mounted) return;
+    _timer?.cancel();
+    setState(() => _done = true);
+  }
+
   @override
-  Widget build(BuildContext context) => ready
-      ? const HomeShell()
-      : const Scaffold(body: Center(child: CircularProgressIndicator()));
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 500),
+      child: _done
+          ? const HomeShell(key: ValueKey('home'))
+          : SplashScreen(
+              key: const ValueKey('splash'),
+              onSkip: () {
+                _skipRequested = true;
+                if (_initDone) _finish();
+              },
+            ),
+    );
+  }
+}
+
+class SplashScreen extends StatefulWidget {
+  final VoidCallback onSkip;
+  const SplashScreen({super.key, required this.onSkip});
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen>
+    with TickerProviderStateMixin {
+  late final AnimationController _progress;
+  late final AnimationController _pulse;
+
+  @override
+  void initState() {
+    super.initState();
+    _progress = AnimationController(vsync: this, duration: splashDuration)
+      ..forward();
+    _pulse = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _progress.dispose();
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final messages = [
+      tr('Menyiapkan track belajar…', 'Preparing learning tracks…'),
+      tr('Memuat progresmu…', 'Loading your progress…'),
+      tr(
+        'Tips: belajar 5 menit tiap hari lebih kuat dari maraton semalam.',
+        'Tip: 5 minutes a day beats an all-night marathon.',
+      ),
+      tr('Bug Lab sedang menantangmu…', 'Bug Lab is waiting for you…'),
+      tr('Hampir siap…', 'Almost ready…'),
+    ];
+    return Scaffold(
+      body: GestureDetector(
+        onTap: widget.onSkip,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          width: double.infinity,
+          height: double.infinity,
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xFF041A24), Color(0xFF0B2B3A), Color(0xFF064E5E)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+          child: SafeArea(
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_progress, _pulse]),
+              builder: (context, _) {
+                final t = _progress.value;
+                final intro = Curves.easeOutBack.transform(
+                  (t * splashDuration.inSeconds / 0.8).clamp(0.0, 1.0),
+                );
+                final msgIndex = (t * messages.length).floor().clamp(
+                  0,
+                  messages.length - 1,
+                );
+                return Column(
+                  children: [
+                    const Spacer(flex: 3),
+                    Opacity(
+                      opacity: intro.clamp(0.0, 1.0),
+                      child: Transform.scale(
+                        scale: 0.82 + 0.18 * intro,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            SizedBox(
+                              width: 172,
+                              height: 172,
+                              child: CircularProgressIndicator(
+                                value: t,
+                                strokeWidth: 5,
+                                color: teal2,
+                                backgroundColor: Colors.white.withValues(
+                                  alpha: 0.14,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(34),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: teal.withValues(
+                                      alpha: 0.35 + 0.3 * _pulse.value,
+                                    ),
+                                    blurRadius: 34 + 18 * _pulse.value,
+                                    spreadRadius: 2,
+                                  ),
+                                ],
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(34),
+                                child: Image.asset(
+                                  'assets/icon.png',
+                                  width: 128,
+                                  height: 128,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 30),
+                    RichText(
+                      text: const TextSpan(
+                        style: TextStyle(
+                          fontFamily: 'Roboto',
+                          fontSize: 31,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                        children: [
+                          TextSpan(text: 'CodeCraft '),
+                          TextSpan(
+                            text: 'Pocket',
+                            style: TextStyle(color: Color(0xFF29D3EE)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      tr('Belajar Dimanapun', 'Learn Anywhere'),
+                      style: TextStyle(
+                        fontFamily: 'Roboto',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white.withValues(alpha: 0.75),
+                      ),
+                    ),
+                    const Spacer(flex: 2),
+                    SizedBox(
+                      width: 230,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: Container(
+                          height: 7,
+                          color: Colors.white.withValues(alpha: 0.14),
+                          alignment: Alignment.centerLeft,
+                          child: FractionallySizedBox(
+                            widthFactor: t.clamp(0.0, 1.0),
+                            child: Container(
+                              decoration: const BoxDecoration(
+                                gradient: ctaGradient,
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(99),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 36),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 350),
+                        child: Text(
+                          messages[msgIndex],
+                          key: ValueKey(msgIndex),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'Roboto',
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.white.withValues(alpha: 0.8),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 34),
+                    Text(
+                      tr('Ketuk untuk lewati', 'Tap to skip'),
+                      style: TextStyle(
+                        fontFamily: 'Roboto',
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white.withValues(alpha: 0.55),
+                      ),
+                    ),
+                    const SizedBox(height: 26),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 // ---------- Komponen bersama ----------
@@ -284,6 +607,7 @@ class GradientButton extends StatelessWidget {
             Text(
               label,
               style: const TextStyle(
+                fontFamily: 'Roboto',
                 color: Colors.white,
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -1471,7 +1795,7 @@ class _BerandaTabState extends State<BerandaTab> {
         ),
         const SizedBox(height: 26),
         Text(
-          tr('Halo, Calon Developer! 👋', 'Hello, Future Developer! 👋'),
+          tr('Halo, ${Profile.name}! 👋', 'Hello, ${Profile.name}! 👋'),
           style: ts(context, 27, FontWeight.w800),
         ),
         const SizedBox(height: 6),
@@ -1661,8 +1985,8 @@ class _BerandaTabState extends State<BerandaTab> {
         const SizedBox(height: 8),
         Text(
           tr(
-            'Belajar Dimanapun · v0.2.0 — offline-first, tanpa login. Progres tersimpan di HP ini per bahasa.',
-            'Learn Anywhere · v0.2.0 — offline-first, no login. Progress is saved on this phone per language.',
+            'Belajar Dimanapun · v0.2.1 — offline-first, tanpa login. Progres tersimpan di HP ini per bahasa.',
+            'Learn Anywhere · v0.2.1 — offline-first, no login. Progress is saved on this phone per language.',
           ),
           textAlign: TextAlign.center,
           style: ts(context, 12, FontWeight.w500, p.sub),
@@ -1933,6 +2257,21 @@ class _ProfilTabState extends State<ProfilTab> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _copyUid() async {
+    await Clipboard.setData(ClipboardData(text: Profile.uid));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(tr('UID disalin', 'UID copied'))));
+  }
+
+  Future<void> _openEdit() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const EditProfilePage()),
+    );
+    if (mounted) setState(() {});
+  }
+
   Widget _switchRow({
     required IconData icon,
     required String label,
@@ -1994,53 +2333,109 @@ class _ProfilTabState extends State<ProfilTab> {
         const SizedBox(height: 16),
         SoftCard(
           padding: const EdgeInsets.all(18),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 60,
-                height: 60,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  gradient: ctaGradient,
-                  shape: BoxShape.circle,
-                ),
-                child: const Text(
-                  'D',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
+              Row(
+                children: [
+                  ProfileAvatar(size: 60),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          Profile.name,
+                          style: ts(context, 19, FontWeight.w800),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          Profile.title,
+                          style: ts(context, 13.5, FontWeight.w500, p.sub),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.local_fire_department,
+                              size: 16,
+                              color: Color(0xFFFF7A1A),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              tr(
+                                'Streak ${Progress.streak} hari',
+                                '${Progress.streak}-day streak',
+                              ),
+                              style: ts(context, 13, FontWeight.w700),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: tr('Edit Profil', 'Edit Profile'),
+                    onPressed: _openEdit,
+                    style: IconButton.styleFrom(
+                      backgroundColor: p.chipBg,
+                      foregroundColor: teal,
+                    ),
+                    icon: const Icon(Icons.edit_rounded, size: 20),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              InkWell(
+                onTap: _copyUid,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: p.chipBg,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.badge_outlined, size: 18, color: teal),
+                      const SizedBox(width: 8),
+                      Text(
+                        'UID ${Profile.uid}',
+                        style: ts(context, 13.5, FontWeight.w800),
+                      ),
+                      const Spacer(),
+                      Icon(Icons.copy_rounded, size: 17, color: p.sub),
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(width: 16),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Danryu', style: ts(context, 19, FontWeight.w800)),
-                  Text(
-                    tr('Calon Developer', 'Future Developer'),
-                    style: ts(context, 13.5, FontWeight.w500, p.sub),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _openEdit,
+                  icon: const Icon(Icons.edit_rounded, size: 18),
+                  label: Text(tr('Edit Profil', 'Edit Profile')),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: teal,
+                    side: const BorderSide(color: teal),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    textStyle: const TextStyle(
+                      fontFamily: 'Roboto',
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.local_fire_department,
-                        size: 16,
-                        color: Color(0xFFFF7A1A),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        tr(
-                          'Streak ${Progress.streak} hari',
-                          '${Progress.streak}-day streak',
-                        ),
-                        style: ts(context, 13, FontWeight.w700),
-                      ),
-                    ],
-                  ),
-                ],
+                ),
               ),
             ],
           ),
@@ -2128,11 +2523,262 @@ class _ProfilTabState extends State<ProfilTab> {
         ),
         const SizedBox(height: 22),
         Text(
-          'CodeCraft Pocket v0.2.0',
+          'CodeCraft Pocket v0.2.1',
           textAlign: TextAlign.center,
           style: ts(context, 12.5, FontWeight.w600, p.sub),
         ),
       ],
+    );
+  }
+}
+
+/// Avatar lingkaran: inisial nama di atas warna pilihan profil.
+/// Warna kuning memakai teks navy agar tetap terbaca.
+class ProfileAvatar extends StatelessWidget {
+  final double size;
+  final String? initial;
+  final Color? color;
+  const ProfileAvatar({super.key, this.size = 60, this.initial, this.color});
+  @override
+  Widget build(BuildContext context) {
+    final c = color ?? Profile.color;
+    final onYellow = c == const Color(0xFFF9C51C);
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [c, Color.lerp(c, teal2, 0.35)!],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        shape: BoxShape.circle,
+      ),
+      child: Text(
+        initial ?? Profile.initial,
+        style: TextStyle(
+          color: onYellow ? navy : Colors.white,
+          fontSize: size * 0.43,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+}
+
+class EditProfilePage extends StatefulWidget {
+  const EditProfilePage({super.key});
+  @override
+  State<EditProfilePage> createState() => _EditProfilePageState();
+}
+
+class _EditProfilePageState extends State<EditProfilePage> {
+  late final TextEditingController _name;
+  late final TextEditingController _title;
+  late int _colorIndex;
+  String? _nameError;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: Profile.name);
+    _title = TextEditingController(
+      text: Progress.prefs.getString('profile_title')?.trim().isNotEmpty == true
+          ? Profile.title
+          : tr('Calon Developer', 'Future Developer'),
+    );
+    _colorIndex = Profile.colorIndex;
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _title.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      setState(
+        () => _nameError = tr(
+          'Nama tidak boleh kosong',
+          'Name must not be empty',
+        ),
+      );
+      return;
+    }
+    await Profile.save(
+      name: name,
+      title: _title.text.trim(),
+      colorIndex: _colorIndex,
+    );
+    if (mounted) Navigator.pop(context, true);
+  }
+
+  Widget _field({
+    required String label,
+    required TextEditingController controller,
+    required int maxLength,
+    String? error,
+    ValueChanged<String>? onChanged,
+  }) {
+    final p = Pal.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: ts(context, 13.5, FontWeight.w700, p.sub)),
+        const SizedBox(height: 8),
+        TextField(
+          controller: controller,
+          maxLength: maxLength,
+          onChanged: onChanged,
+          style: ts(context, 15.5, FontWeight.w600),
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: p.chipBg,
+            errorText: error,
+            counterStyle: ts(context, 11, FontWeight.w500, p.sub),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide.none,
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: teal, width: 1.6),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final previewName = _name.text.trim().isEmpty
+        ? Profile.name
+        : _name.text.trim();
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('Edit Profil', 'Edit Profile'))),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+          children: [
+            Center(
+              child: ProfileAvatar(
+                size: 84,
+                initial: previewName[0].toUpperCase(),
+                color: Profile.colors[_colorIndex],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              previewName,
+              textAlign: TextAlign.center,
+              style: ts(context, 20, FontWeight.w800),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'UID ${Profile.uid}',
+              textAlign: TextAlign.center,
+              style: ts(context, 13, FontWeight.w700, p.sub),
+            ),
+            const SizedBox(height: 22),
+            SoftCard(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _field(
+                    label: tr('Nama', 'Name'),
+                    controller: _name,
+                    maxLength: 30,
+                    error: _nameError,
+                    onChanged: (_) => setState(() => _nameError = null),
+                  ),
+                  const SizedBox(height: 8),
+                  _field(
+                    label: tr('Status', 'Title'),
+                    controller: _title,
+                    maxLength: 40,
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    tr('Warna avatar', 'Avatar color'),
+                    style: ts(context, 13.5, FontWeight.w700, p.sub),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      for (var i = 0; i < Profile.colors.length; i++)
+                        InkWell(
+                          onTap: () => setState(() => _colorIndex = i),
+                          customBorder: const CircleBorder(),
+                          child: Container(
+                            width: 46,
+                            height: 46,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: Profile.colors[i],
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: _colorIndex == i
+                                    ? teal
+                                    : Colors.transparent,
+                                width: 3,
+                              ),
+                            ),
+                            child: _colorIndex == i
+                                ? Icon(
+                                    Icons.check_rounded,
+                                    color:
+                                        Profile.colors[i] ==
+                                            const Color(0xFFF9C51C)
+                                        ? navy
+                                        : Colors.white,
+                                    size: 22,
+                                  )
+                                : null,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            SoftCard(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.info_outline_rounded, color: teal, size: 21),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      tr(
+                        'UID ini identitas lokal di perangkat ini, bukan akun server. UID tidak berubah saat profil diedit; hapus data atau install ulang total akan membuat UID baru.',
+                        'This UID is a local identity on this device, not a server account. It does not change when you edit your profile; clearing data or fully reinstalling creates a new UID.',
+                      ),
+                      style: ts(context, 13.5, FontWeight.w500, p.sub),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 22),
+            GradientButton(
+              label: tr('Simpan Profil', 'Save Profile'),
+              onPressed: _save,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -2158,6 +2804,7 @@ class _TrackShellState extends State<TrackShell> {
   late int tab;
   int? lessonIdx;
   int? bugIdx;
+  bool helloOpen = false;
   @override
   void initState() {
     super.initState();
@@ -2171,7 +2818,13 @@ class _TrackShellState extends State<TrackShell> {
     final t = widget.track;
     final Widget page = switch (tab) {
       0 =>
-        lessonIdx != null
+        helloOpen && helloExample(t) != null
+            ? HelloExamplePage(
+                track: t,
+                example: helloExample(t)!,
+                onBack: () => setState(() => helloOpen = false),
+              )
+            : lessonIdx != null
             ? LessonDetail(
                 key: ValueKey('lesson-$lessonIdx'),
                 track: t,
@@ -2180,7 +2833,11 @@ class _TrackShellState extends State<TrackShell> {
                 onNext: (i) => setState(() => lessonIdx = i),
                 onDone: () => setState(() => lessonIdx = null),
               )
-            : LearnList(track: t, onOpen: (i) => setState(() => lessonIdx = i)),
+            : LearnList(
+                track: t,
+                onOpen: (i) => setState(() => lessonIdx = i),
+                onOpenHello: () => setState(() => helloOpen = true),
+              ),
       1 => QuizList(
         track: t,
         onOpen: (i) => setState(() {
@@ -2205,7 +2862,10 @@ class _TrackShellState extends State<TrackShell> {
       body: SafeArea(bottom: false, child: page),
       bottomNavigationBar: BottomNav(
         index: tab,
-        onTap: (i) => setState(() => tab = i),
+        onTap: (i) => setState(() {
+          tab = i;
+          if (i == 0) helloOpen = false;
+        }),
         items: [
           (Icons.menu_book_rounded, tr('Belajar', 'Learn')),
           (Icons.assignment_outlined, tr('Ujian', 'Exam')),
@@ -2255,10 +2915,184 @@ class TrackHeader extends StatelessWidget {
   }
 }
 
+// ---------- Contoh proyek per track (data-driven) ----------
+// Tangga contoh coding: mulai Hello World (Pemula), nanti tinggal tambah
+// contoh level berikutnya (kalkulator, tebak angka, CRUD, dst) di daftar
+// ini tanpa mengubah UI. Pemisahan per bahasa tetap: contoh track lain
+// tidak pernah muncul di track ini.
+class CodeExample {
+  final String id;
+  final String title;
+  final String level;
+  final String file;
+  final String code;
+  final String goal;
+  final List<String> explain;
+  final List<String> steps;
+  final String runCommand;
+  final String expected;
+  final String challenge;
+  const CodeExample({
+    required this.id,
+    required this.title,
+    required this.level,
+    required this.file,
+    required this.code,
+    required this.goal,
+    required this.explain,
+    required this.steps,
+    required this.runCommand,
+    required this.expected,
+    required this.challenge,
+  });
+}
+
+const codeExamples = <String, List<CodeExample>>{
+  'python': [
+    CodeExample(
+      id: 'hello',
+      title: 'Proyek Pertama: Hello World',
+      level: 'Pemula',
+      file: 'hello.py',
+      code: 'print("Hello, World!")',
+      goal: 'Program pertamamu di Python: menampilkan tulisan ke layar. Satu baris ini fondasi semua program berikutnya.',
+      explain: [
+        'print(...) adalah perintah Python untuk menampilkan sesuatu ke layar.',
+        '"Hello, World!" adalah teks (string) — selalu diapit tanda kutip.',
+        'Tidak ada titik koma di akhir baris; Python cukup satu perintah per baris.',
+      ],
+      steps: [
+        'Di laptop, buat file baru bernama hello.py.',
+        'Isi file dengan kode di atas, lalu simpan.',
+        'Buka terminal di folder file itu dan jalankan perintah run di bawah.',
+      ],
+      runCommand: 'python hello.py',
+      expected: 'Hello, World!',
+      challenge: 'Ubah teksnya jadi namamu, misalnya print("Hello, Danryu!"), simpan, lalu jalankan lagi.',
+    ),
+  ],
+  'flutter': [
+    CodeExample(
+      id: 'hello',
+      title: 'Proyek Pertama: Hello World',
+      level: 'Pemula',
+      file: 'main.dart',
+      code: "import 'package:flutter/material.dart';\n\nvoid main() {\n  runApp(const MyApp());\n}\n\nclass MyApp extends StatelessWidget {\n  const MyApp({super.key});\n  @override\n  Widget build(BuildContext context) {\n    return const MaterialApp(\n      home: Scaffold(\n        body: Center(\n          child: Text('Hello, World!'),\n        ),\n      ),\n    );\n  }\n}",
+      goal: 'Aplikasi pertamamu di Flutter: satu layar dengan tulisan Hello, World! tepat di tengah.',
+      explain: [
+        "import 'package:flutter/material.dart' mengambil kotak peralatan UI Flutter.",
+        'void main() adalah pintu masuk program; runApp menjalankan aplikasi MyApp.',
+        'StatelessWidget adalah widget yang tampilannya tetap, tidak berubah sendiri.',
+        'MaterialApp membungkus aplikasi, Scaffold adalah rangka layarnya.',
+        'Center menaruh isinya di tengah, Text menampilkan tulisan Hello, World!.',
+      ],
+      steps: [
+        'Di laptop, buat proyek: flutter create hello_world lalu masuk foldernya.',
+        'Buka lib/main.dart, hapus isinya, ganti dengan kode di atas, simpan.',
+        'Jalankan perintah run di bawah, lalu pilih HP/emulator tujuan.',
+      ],
+      runCommand: 'flutter run',
+      expected:
+          'Aplikasi terbuka dengan tulisan Hello, World! di tengah layar.',
+      challenge: "Ubah teksnya jadi namamu, misalnya Text('Hello, Danryu!'), simpan, lalu tekan r di terminal untuk hot reload.",
+    ),
+  ],
+  'java': [
+    CodeExample(
+      id: 'hello',
+      title: 'Proyek Pertama: Hello World',
+      level: 'Pemula',
+      file: 'HelloWorld.java',
+      code: 'public class HelloWorld {\n    public static void main(String[] args) {\n        System.out.println("Hello, World!");\n    }\n}',
+      goal: 'Program pertamamu di Java: mencetak Hello, World! ke terminal, sekaligus kenalan dengan class dan method main.',
+      explain: [
+        'public class HelloWorld adalah wadah program; nama file wajib sama: HelloWorld.java.',
+        'public static void main(String[] args) adalah pintu masuk — Java mulai dari sini.',
+        'System.out.println(...) mencetak teks lalu pindah baris.',
+        'Setiap perintah di Java diakhiri titik koma ; dan kurung kurawal { } menandai blok.',
+      ],
+      steps: [
+        'Di laptop, buat file baru bernama HelloWorld.java (huruf besar-kecil harus persis).',
+        'Isi file dengan kode di atas, lalu simpan.',
+        'Di terminal folder itu, kompilasi lalu jalankan dengan perintah di bawah.',
+      ],
+      runCommand: 'javac HelloWorld.java && java HelloWorld',
+      expected: 'Hello, World!',
+      challenge: 'Ubah teksnya jadi namamu, misalnya System.out.println("Hello, Danryu!");, simpan, kompilasi dan jalankan lagi.',
+    ),
+  ],
+  'javascript': [
+    CodeExample(
+      id: 'hello',
+      title: 'Proyek Pertama: Hello World',
+      level: 'Pemula',
+      file: 'hello.js',
+      code: 'console.log("Hello, World!");',
+      goal: 'Program pertamamu di JavaScript: menampilkan tulisan ke konsol, dasar untuk web interaktif nanti.',
+      explain: [
+        'console.log(...) adalah perintah JavaScript untuk menampilkan sesuatu ke konsol.',
+        '"Hello, World!" adalah teks (string) di dalam tanda kutip.',
+        'Titik koma ; menandai akhir perintah — biasakan selalu memakainya.',
+      ],
+      steps: [
+        'Di laptop, buat file baru bernama hello.js.',
+        'Isi file dengan kode di atas, lalu simpan.',
+        'Buka terminal di folder file itu dan jalankan perintah run di bawah (butuh Node.js).',
+      ],
+      runCommand: 'node hello.js',
+      expected: 'Hello, World!',
+      challenge: 'Ubah teksnya jadi namamu, misalnya console.log("Hello, Danryu!");, simpan, lalu jalankan lagi.',
+    ),
+  ],
+  'rust': [
+    CodeExample(
+      id: 'hello',
+      title: 'Proyek Pertama: Hello World',
+      level: 'Pemula',
+      file: 'main.rs',
+      code: 'fn main() {\n    println!("Hello, world!");\n}',
+      goal: 'Program pertamamu di Rust: mencetak Hello, world! — kecil, tapi ini program Rust sungguhan yang dikompilasi.',
+      explain: [
+        'fn main() adalah fungsi utama, pintu masuk setiap program Rust.',
+        'println!(...) adalah macro untuk mencetak teks lalu pindah baris — perhatikan tanda serunya.',
+        '"Hello, world!" adalah teksnya; perintah diakhiri titik koma ;.',
+      ],
+      steps: [
+        'Di laptop, buat proyek: cargo new hello_world lalu masuk foldernya.',
+        'Buka src/main.rs, ganti isinya dengan kode di atas, simpan.',
+        'Jalankan perintah run di bawah. Alternatif tanpa Cargo: rustc main.rs lalu ./main.',
+      ],
+      runCommand: 'cargo run',
+      expected: 'Hello, world!',
+      challenge: 'Ubah teksnya jadi namamu, misalnya println!("Hello, Danryu!");, simpan, lalu cargo run lagi.',
+    ),
+  ],
+};
+
+List<CodeExample> examplesFor(Track t) => codeExamples[t.id] ?? const [];
+CodeExample? helloExample(Track t) {
+  final list = examplesFor(t);
+  return list.isEmpty ? null : list.first;
+}
+
+/// Status selesai contoh disimpan terpisah (hello_trackId) agar
+/// hitungan progres pelajaran lama tidak berubah.
+bool exampleDone(Track t, CodeExample e) =>
+    Progress.prefs.getBool('${e.id}_${t.id}') ?? false;
+
+Future<void> setExampleDone(Track t, CodeExample e, bool done) =>
+    Progress.prefs.setBool('${e.id}_${t.id}', done);
+
 class LearnList extends StatelessWidget {
   final Track track;
   final ValueChanged<int> onOpen;
-  const LearnList({super.key, required this.track, required this.onOpen});
+  final VoidCallback onOpenHello;
+  const LearnList({
+    super.key,
+    required this.track,
+    required this.onOpen,
+    required this.onOpenHello,
+  });
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
@@ -2332,6 +3166,146 @@ class LearnList extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 20),
+        if (helloExample(t) != null) ...[
+          Builder(
+            builder: (context) {
+              final ex = helloExample(t)!;
+              final doneHello = exampleDone(t, ex);
+              return SoftCard(
+                padding: const EdgeInsets.all(16),
+                borderColor: trackColor(t).withValues(alpha: 0.45),
+                onTap: onOpenHello,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        TrackIcon(track: t, size: 52),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(
+                                spacing: 6,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      gradient: ctaGradient,
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    child: Text(
+                                      tr('MULAI DARI SINI', 'START HERE'),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: p.chipBg,
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    child: Text(
+                                      tr(ex.level, 'Beginner'),
+                                      style: TextStyle(
+                                        color: teal,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  if (doneHello)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFE3F6EC),
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            Icons.check_circle,
+                                            size: 12,
+                                            color: Color(0xFF1E9E57),
+                                          ),
+                                          const SizedBox(width: 3),
+                                          Text(
+                                            tr('Selesai', 'Done'),
+                                            style: const TextStyle(
+                                              color: Color(0xFF1E9E57),
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 7),
+                              Text(
+                                tr(ex.title, 'First Project: Hello World'),
+                                style: ts(context, 16.5, FontWeight.w800),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                tr(
+                                  'Contoh proyek pertamamu di ${shortName(t)} — kode, penjelasan, dan cara menjalankannya di laptop.',
+                                  'Your first ${shortName(t)} project example — code, explanation, and how to run it on a laptop.',
+                                ),
+                                style: ts(
+                                  context,
+                                  12.5,
+                                  FontWeight.w500,
+                                  p.sub,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        gradient: trackGradient(t),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: Text(
+                        tr('Buka Proyek →', 'Open Project →'),
+                        style: TextStyle(
+                          fontFamily: 'Roboto',
+                          color: t.id == 'javascript' ? navy : Colors.white,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 16),
+        ],
         for (var i = 0; i < t.lessons.length; i++) ...[
           SoftCard(
             padding: const EdgeInsets.all(14),
@@ -2387,6 +3361,239 @@ class LearnList extends StatelessWidget {
           ),
           const SizedBox(height: 12),
         ],
+      ],
+    );
+  }
+}
+
+class HelloExamplePage extends StatefulWidget {
+  final Track track;
+  final CodeExample example;
+  final VoidCallback onBack;
+  const HelloExamplePage({
+    super.key,
+    required this.track,
+    required this.example,
+    required this.onBack,
+  });
+  @override
+  State<HelloExamplePage> createState() => _HelloExamplePageState();
+}
+
+class _HelloExamplePageState extends State<HelloExamplePage> {
+  Widget _sectionTitle(String text) => Padding(
+    padding: const EdgeInsets.only(top: 22, bottom: 10),
+    child: Text(text, style: ts(context, 16.5, FontWeight.w800)),
+  );
+
+  Widget _numbered(List<String> items) {
+    final p = Pal.of(context);
+    return SoftCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: p.chipBg,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    '${i + 1}',
+                    style: const TextStyle(
+                      color: teal,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    items[i],
+                    style: ts(context, 13.5, FontWeight.w500, p.sub),
+                  ),
+                ),
+              ],
+            ),
+            if (i < items.length - 1) const SizedBox(height: 12),
+          ],
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final t = widget.track;
+    final ex = widget.example;
+    final done = exampleDone(t, ex);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+      children: [
+        TrackHeader(track: t, onBack: widget.onBack),
+        const SizedBox(height: 22),
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: const BoxDecoration(
+                gradient: ctaGradient,
+                borderRadius: BorderRadius.all(Radius.circular(8)),
+              ),
+              child: Text(
+                tr('MULAI DARI SINI', 'START HERE'),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: p.chipBg,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                tr(ex.level, 'Beginner'),
+                style: const TextStyle(
+                  color: teal,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            if (done) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE3F6EC),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.check_circle,
+                      size: 13,
+                      color: Color(0xFF1E9E57),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      tr('Selesai', 'Done'),
+                      style: const TextStyle(
+                        color: Color(0xFF1E9E57),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(
+          tr(ex.title, 'First Project: Hello World'),
+          style: ts(context, 25, FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        Text(ex.goal, style: ts(context, 14, FontWeight.w500, p.sub)),
+        _sectionTitle(tr('Kode proyek', 'Project code')),
+        CodeWindow(code: ex.code, file: ex.file),
+        _sectionTitle(tr('Penjelasan baris demi baris', 'Line by line')),
+        _numbered(ex.explain),
+        _sectionTitle(tr('Praktik di laptop', 'Practice on a laptop')),
+        _numbered(ex.steps),
+        const SizedBox(height: 12),
+        SoftCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr('Perintah run', 'Run command'),
+                style: ts(context, 13.5, FontWeight.w700, p.sub),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0A2536),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: SelectableText(
+                  ex.runCommand,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 13.5,
+                    color: Color(0xFF7EE2C8),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                tr('Hasil yang diharapkan', 'Expected result'),
+                style: ts(context, 13.5, FontWeight.w700, p.sub),
+              ),
+              const SizedBox(height: 6),
+              Text(ex.expected, style: ts(context, 14, FontWeight.w700)),
+            ],
+          ),
+        ),
+        _sectionTitle(tr('Tantangan kecil', 'Mini challenge')),
+        SoftCard(
+          padding: const EdgeInsets.all(16),
+          color: p.dark ? const Color(0xFF2E2A12) : const Color(0xFFFFF7DB),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.lightbulb_outline_rounded,
+                color: Color(0xFFF2A900),
+                size: 22,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  ex.challenge,
+                  style: ts(context, 13.5, FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        GradientButton(
+          label: done
+              ? tr('Sudah selesai ✓', 'Completed ✓')
+              : tr('Tandai selesai', 'Mark as done'),
+          onPressed: () async {
+            await setExampleDone(t, ex, !done);
+            if (mounted) setState(() {});
+          },
+        ),
       ],
     );
   }

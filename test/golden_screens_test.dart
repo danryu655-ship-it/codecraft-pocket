@@ -42,6 +42,9 @@ void main() {
     await _loadFonts();
     SharedPreferences.setMockInitialValues({
       'streak': 7,
+      'profile_name': 'Danryu',
+      'profile_title': 'Calon Developer',
+      'profile_uid': 'CCP-R3YY7K',
       'done_python': ['py1', 'py2', 'py3', 'py4', 'py5', 'py6'],
       'quiz_python': ['py1', 'py2', 'py3', 'py4', 'py5', 'py6'],
       'bugs_python': ['pyb1', 'pyb2', 'pyb3', 'pyb4'],
@@ -127,6 +130,8 @@ void main() {
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
     expect(find.byType(Switch), findsNWidgets(3));
+    expect(find.text('UID CCP-R3YY7K'), findsOneWidget);
+    expect(find.text('Edit Profil'), findsOneWidget);
     await expectLater(
       find.byType(HomeShell),
       matchesGoldenFile('goldens/profil.png'),
@@ -153,6 +158,44 @@ void main() {
     await expectLater(
       find.byType(TrackShell),
       matchesGoldenFile('goldens/bug_lab.png'),
+    );
+  });
+
+  testWidgets('golden Splash', (tester) async {
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(useMaterial3: true, fontFamily: 'Roboto'),
+        home: const BootPage(),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 1200));
+    expect(find.byType(SplashScreen), findsOneWidget);
+    expect(find.text('Belajar Dimanapun'), findsOneWidget);
+    await expectLater(
+      find.byType(BootPage),
+      matchesGoldenFile('goldens/splash.png'),
+    );
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.byType(SplashScreen), findsNothing);
+  });
+
+  testWidgets('golden Hello World Flutter', (tester) async {
+    final flutter = tracks.firstWhere((t) => t.id == 'flutter');
+    await pumpPhone(tester, TrackShell(track: flutter));
+    expect(find.text('Proyek Pertama: Hello World'), findsOneWidget);
+    expect(find.text('MULAI DARI SINI'), findsOneWidget);
+    await tester.tap(find.text('Buka Proyek →'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kode proyek'), findsOneWidget);
+    expect(find.text('main.dart'), findsOneWidget);
+    await expectLater(
+      find.byType(TrackShell),
+      matchesGoldenFile('goldens/hello_world.png'),
     );
   });
 }
