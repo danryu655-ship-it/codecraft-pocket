@@ -2,8 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:codecraft_pocket/data.dart';
 
 void main() {
-  test('5 track terpisah, materi cukup tiap track', () {
-    expect(tracks.length, 5);
+  test('6 track terpisah, materi cukup tiap track', () {
+    expect(tracks.length, 6);
     for (final t in tracks) {
       expect(t.lessons.length, greaterThanOrEqualTo(8), reason: t.name);
       expect(t.bugs.length, greaterThanOrEqualTo(4), reason: t.name);
@@ -18,6 +18,6 @@ void main() {
       }
     }
     final ids = tracks.map((t) => t.id).toSet();
-    expect(ids.length, 5);
+    expect(ids.length, 6);
   });
 }

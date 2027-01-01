@@ -173,8 +173,9 @@ void main() {
         'java': 'javac HelloWorld.java && java HelloWorld',
         'javascript': 'node hello.js',
         'rust': 'cargo run',
+        'blood': 'blood check && blood test && blood run',
       };
-      expect(tracks.length, 5);
+      expect(tracks.length, 6);
       for (final t in tracks) {
         final ex = helloExample(t);
         expect(ex, isNotNull, reason: t.id);
@@ -219,6 +220,11 @@ void main() {
           'bayar Rp37800',
         ),
         'rust': ('konverter-suhu', 'cargo run', '212°F = 100.0°C'),
+        'blood': (
+          'sapa-hitung',
+          'blood check && blood test && blood run',
+          'Struk Blood siap!',
+        ),
       };
       for (final t in tracks) {
         final list = examplesFor(t);
@@ -290,6 +296,11 @@ void main() {
           'berwarna oranye',
         ),
         'rust': ('tebak-angka', 'cargo run', 'Masukkan angka ya!'),
+        'blood': (
+          'nilai-kuartal',
+          'blood check && blood test && blood run',
+          'Nilai dan kuartal siap dicek!',
+        ),
       };
       for (final t in tracks) {
         final list = examplesFor(t);
@@ -387,6 +398,23 @@ void main() {
           ('struct-produk', 'cargo run', 'Sisa stok 0'),
           ('pengelola-inventaris', 'cargo run', 'stok menipis'),
         ],
+        'blood': [
+          (
+            'tabel-jumlah',
+            'blood check && blood test && blood run',
+            'Tabel jumlah siap!',
+          ),
+          (
+            'struct-produk',
+            'blood check && blood test && blood run',
+            'Struct produk siap!',
+          ),
+          (
+            'pengelola-tugas',
+            'blood check && blood test && blood run',
+            'Pengelola tugas Blood siap!',
+          ),
+        ],
       };
       const levels = ['Menengah+', 'Lanjutan', 'Proyek Mini'];
       for (final t in tracks) {
@@ -443,6 +471,32 @@ void main() {
       expect(ex('rust', 4).code, contains('Vec<(&str, f64)>'));
       expect(ex('rust', 5).code, contains('impl Produk'));
       expect(ex('rust', 6).code, contains('stok menipis'));
+      expect(ex('blood', 1).code, contains('namespace hello'));
+      expect(ex('blood', 5).code, contains('@derive(std.Json, Eq, Show)'));
+      expect(ex('blood', 6).code, contains('hitung_selesai'));
     },
   );
+
+  test('track Blood lengkap 10/6/12/6, pre-alpha terlabel, terpisah', () {
+    final blood = tracks.firstWhere((t) => t.id == 'blood');
+    expect(blood.lessons.length, 10);
+    expect(blood.bugs.length, 6);
+    expect(blood.cards.length, 12);
+    final list = examplesFor(blood);
+    expect(list.length, 6);
+    expect(list.map((e) => e.step).toList(), [1, 2, 3, 4, 5, 6]);
+    expect(blood.tagline, contains('PRE-ALPHA'));
+    expect(blood.lessons.first.concept, contains('pre-alpha'));
+    expect(blood.setupSteps.first, contains('pre-alpha'));
+    // Pemisahan total: materi Blood tidak muncul di track lain.
+    for (final t in tracks.where((t) => t.id != 'blood')) {
+      for (final l in t.lessons) {
+        expect(l.code, isNot(contains('namespace hello')), reason: t.id);
+      }
+    }
+    // Total materi 6 track.
+    expect(tracks.fold<int>(0, (a, t) => a + t.lessons.length), 60);
+    expect(tracks.fold<int>(0, (a, t) => a + t.bugs.length), 36);
+    expect(tracks.fold<int>(0, (a, t) => a + t.cards.length), 72);
+  });
 }

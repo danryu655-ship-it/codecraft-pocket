@@ -4,6 +4,7 @@ import 'data_flutter.dart';
 import 'data_java.dart';
 import 'data_js.dart';
 import 'data_rust.dart';
+import 'data_blood.dart';
 
 const tracks = <Track>[
   pythonTrack,
@@ -11,4 +12,5 @@ const tracks = <Track>[
   javaTrack,
   jsTrack,
   rustTrack,
+  bloodTrack,
 ];

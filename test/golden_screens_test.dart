@@ -339,4 +339,36 @@ void main() {
     expect(Progress.prefs.getBool('pengelola-nilai_python'), isTrue);
     await setExampleDone(python, examplesFor(python)[5], false);
   });
+
+  testWidgets('golden Kartu Track Blood + Lesson pertama', (tester) async {
+    await pumpPhone(tester, const HomeShell());
+    await tester.scrollUntilVisible(
+      find.text('Blood'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Blood'), findsOneWidget);
+    expect(find.textContaining('Pre-alpha'), findsOneWidget);
+    await expectLater(
+      find.byType(HomeShell),
+      matchesGoldenFile('goldens/track_blood.png'),
+    );
+    final blood = tracks.firstWhere((t) => t.id == 'blood');
+    await pumpPhone(tester, TrackShell(track: blood));
+    expect(find.text('Contoh Coding — Tangga 1–6'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('Apa itu Blood?'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Apa itu Blood?').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('pre-alpha'), findsWidgets);
+    await expectLater(
+      find.byType(TrackShell),
+      matchesGoldenFile('goldens/lesson_blood.png'),
+    );
+  });
 }

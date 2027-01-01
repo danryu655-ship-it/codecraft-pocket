@@ -47,6 +47,7 @@ Color trackColor(Track t) => switch (t.id) {
   'java' => const Color(0xFFF57C00),
   'javascript' => const Color(0xFFF9C51C),
   'rust' => const Color(0xFFE64A19),
+  'blood' => const Color(0xFFC62828),
   _ => Color(t.colorValue),
 };
 
@@ -76,6 +77,12 @@ LinearGradient trackGradient(Track t) => switch (t.id) {
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   ),
+  // Blood: kotak gelap, tetes darah merah menyala di atasnya.
+  'blood' => const LinearGradient(
+    colors: [Color(0xFF2B0A0A), Color(0xFF12060A)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  ),
   _ => LinearGradient(colors: [Color(t.colorValue), Color(t.colorValue)]),
 };
 
@@ -87,6 +94,7 @@ String displayTagline(Track t) => switch (t.id) {
   'java' => tr('OOP & Desktop', 'OOP & Desktop Apps'),
   'javascript' => tr('Web Interaktif', 'Interactive Web'),
   'rust' => tr('Sistem & Performa', 'Systems & Performance'),
+  'blood' => tr('Baru · Pre-alpha ⚠', 'New · Pre-alpha ⚠'),
   _ => t.tagline,
 };
 String fileName(Track t) => switch (t.id) {
@@ -95,6 +103,7 @@ String fileName(Track t) => switch (t.id) {
   'java' => 'Main.java',
   'javascript' => 'main.js',
   'rust' => 'main.rs',
+  'blood' => 'main.blood',
   _ => 'main.txt',
 };
 int materiCount(Track t) => t.lessons.length + t.bugs.length + t.cards.length;
@@ -846,6 +855,24 @@ class _TrackGlyphPainter extends CustomPainter {
         tp.paint(
           canvas,
           Offset(center.dx - tp.width / 2, center.dy - tp.height / 2),
+        );
+      case 'blood':
+        // Tetes darah merah buatan sendiri di kotak gelap.
+        final drop = Path()
+          ..moveTo(0.5 * s, 0.06 * s)
+          ..cubicTo(0.5 * s, 0.06 * s, 0.16 * s, 0.44 * s, 0.16 * s, 0.64 * s)
+          ..arcToPoint(
+            o(0.84, 0.64),
+            radius: Radius.circular(0.34 * s),
+            clockwise: false,
+          )
+          ..cubicTo(0.84 * s, 0.44 * s, 0.5 * s, 0.06 * s, 0.5 * s, 0.06 * s)
+          ..close();
+        canvas.drawPath(drop, fill(const Color(0xFFE53935)));
+        canvas.drawCircle(
+          o(0.38, 0.62),
+          0.07 * s,
+          fill(Colors.white.withValues(alpha: 0.55)),
         );
       default:
         canvas.drawCircle(o(0.5, 0.5), 0.3 * s, fill(Colors.white));
@@ -1985,8 +2012,8 @@ class _BerandaTabState extends State<BerandaTab> {
         const SizedBox(height: 8),
         Text(
           tr(
-            'Belajar Dimanapun · v0.3.0 — offline-first, tanpa login. Progres tersimpan di HP ini per bahasa.',
-            'Learn Anywhere · v0.3.0 — offline-first, no login. Progress is saved on this phone per language.',
+            'Belajar Dimanapun · v0.4.0 — offline-first, tanpa login. Progres tersimpan di HP ini per bahasa.',
+            'Learn Anywhere · v0.4.0 — offline-first, no login. Progress is saved on this phone per language.',
           ),
           textAlign: TextAlign.center,
           style: ts(context, 12, FontWeight.w500, p.sub),
@@ -2523,7 +2550,7 @@ class _ProfilTabState extends State<ProfilTab> {
         ),
         const SizedBox(height: 22),
         Text(
-          'CodeCraft Pocket v0.3.0',
+          'CodeCraft Pocket v0.4.0',
           textAlign: TextAlign.center,
           style: ts(context, 12.5, FontWeight.w600, p.sub),
         ),
@@ -3840,6 +3867,178 @@ const codeExamples = <String, List<CodeExample>>{
       runCommand: "cargo run",
       expected: "Terjual 3 Kopi (Rp45000.00).\nTerjual 2 Roti (Rp24000.00).\nTerjual 1 Susu (Rp10000.00).\n\nLaporan stok:\nKopi: stok 2 <- stok menipis!\nRoti: stok 1 <- stok menipis!\nSusu: stok 7",
       challenge: "Tambahkan produk \"Teh\" stok 10, jual 9, dan hitung total nilai gudang (harga × stok semua produk) di akhir laporan.",
+    ),
+  ],
+  // Blood (pre-alpha): contoh mengikuti pola dokumentasi/contoh terverifikasi
+  // resmi per 2 Jan 2027 — bukan hasil menjalankan compiler di sini.
+  'blood': [
+    CodeExample(
+      id: 'hello',
+      title: 'Proyek Pertama: Hello World',
+      level: 'Pemula',
+      summary: 'Program Blood pertamamu: namespace, greet, dan main yang menyatakan needs/fails. Blood masih pre-alpha!',
+      summaryEn: 'Your first Blood program: namespace, greet, and a main that declares needs/fails. Blood is still pre-alpha!',
+      file: 'main.blood',
+      code: 'namespace hello\n\npub fn greet() -> str {\n    "Hello, World!"\n}\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    std.sys.Stdio.write_out(greet())?\n}',
+      goal: 'Program pertamamu di Blood, mengikuti pola proyek resmi blood new: fungsi greet mengembalikan teks, main mencetaknya lewat layanan Stdio. Ingat: Blood masih early pre-alpha, sintaks bisa berubah.',
+      explain: [
+        'namespace hello memberi nama ruang file ini, seperti contoh resmi.',
+        'pub fn greet() -> str: fungsi publik yang mengembalikan teks; ekspresi terakhir adalah nilai baliknya.',
+        'needs { std.sys.Stdio } menyatakan main memakai layanan terminal — ciri khas effects Blood.',
+        'fails { std.sys.IoError } menyatakan main bisa gagal karena error I/O.',
+        'std.sys.Stdio.write_out(greet())? mencetak hasil greet; tanda ? meneruskan error bila gagal.',
+      ],
+      steps: [
+        'Di laptop: blood new hello lalu cd hello (install hanya dari README resmi, baca script-nya dulu).',
+        'Buka main.blood, samakan isinya dengan kode di atas, simpan.',
+        'Jalankan blood check, lalu blood test, lalu blood run.',
+      ],
+      runCommand: 'blood check && blood test && blood run',
+      expected: 'Hello, World!',
+      challenge: 'Ubah teks greet jadi "Hello, Danryu!", jalankan blood check dan blood run lagi. Sesudah update Blood, cek blood guide — sintaks pre-alpha bisa berubah.',
+    ),
+    CodeExample(
+      id: 'sapa-hitung',
+      step: 2,
+      title: 'Tangga 2: Sapa & Hitung',
+      titleEn: 'Step 2: Greet & Calculate',
+      level: 'Pemula+',
+      levelEn: 'Beginner+',
+      summary: 'Fungsi + let bertipe: hitung total bayar dan buktikan dengan test assert.',
+      summaryEn: 'Functions + typed let: calculate a total and prove it with an assert test.',
+      file: 'main.blood',
+      code: 'namespace sapa_hitung\n\nfn total_bayar(harga: u64, jumlah: u64) -> u64 {\n    let diskon: u64 = 0\n    harga * jumlah - diskon\n}\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    std.sys.Stdio.write_out("Struk Blood siap!\\n")?\n}\n\ntest "total bayar" {\n    assert total_bayar(15000, 2) == 30000\n    assert total_bayar(12000, 1) == 12000\n}',
+      goal: 'Membuat fungsi hitung pertama di Blood: parameter bertipe u64, let bertipe eksplisit, dan test assert yang membuktikan hasilnya — gaya verifikasi khas Blood.',
+      explain: [
+        'fn total_bayar(harga: u64, jumlah: u64) -> u64 menerima dua bilangan dan mengembalikan bilangan.',
+        'let diskon: u64 = 0 mengikat nama diskon dengan tipe u64, pola dari contoh resmi let pos: u64 = 0.',
+        'Ekspresi terakhir harga * jumlah - diskon adalah nilai balik: 15000 * 2 - 0 = 30000.',
+        'main tetap menyatakan needs/fails dan mencetak lewat Stdio seperti tangga 1.',
+        'test + assert memeriksa dua kasus sekaligus; blood test menjalankannya.',
+      ],
+      steps: [
+        'Di laptop: blood new sapa_hitung lalu cd sapa_hitung.',
+        'Ganti isi main.blood dengan kode di atas, simpan.',
+        'Jalankan blood check, blood test (harus lulus), lalu blood run.',
+      ],
+      runCommand: 'blood check && blood test && blood run',
+      expected: 'blood test: test "total bayar" lulus\nblood run mencetak: Struk Blood siap!',
+      challenge: 'Ubah diskon jadi 2000, hitung dulu total_bayar(15000, 2) yang baru, perbarui assert-nya, lalu blood test.',
+    ),
+    CodeExample(
+      id: 'nilai-kuartal',
+      step: 3,
+      title: 'Tangga 3: Nilai & Kuartal',
+      titleEn: 'Step 3: Grades & Quarters',
+      level: 'Menengah',
+      levelEn: 'Intermediate',
+      summary: 'if sebagai nilai + match pola gabungan: status lulus dan kuartal bulan.',
+      summaryEn: 'if as a value + grouped match patterns: pass status and month quarters.',
+      file: 'main.blood',
+      code: 'namespace nilai_kuartal\n\nfn status(nilai: u64) -> str {\n    if nilai >= 75 { "Lulus" } else { "Remedial" }\n}\n\nfn quarter(m: u8) -> str {\n    match m {\n        1 | 2 | 3 => "Q1"\n        4 | 5 | 6 => "Q2"\n        7 | 8 | 9 => "Q3"\n        10 | 11 | 12 => "Q4"\n        _ => "Bulan tidak valid"\n    }\n}\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    std.sys.Stdio.write_out("Nilai dan kuartal siap dicek!\\n")?\n}\n\ntest "status dan kuartal" {\n    assert status(80) == "Lulus"\n    assert status(60) == "Remedial"\n    assert quarter(11) == "Q4"\n    assert quarter(13) == "Bulan tidak valid"\n}',
+      goal: 'Dua cara memilih di Blood: if yang menghasilkan nilai untuk status nilai, dan match berpola gabungan untuk kuartal — pola quarter ini persis contoh terverifikasi resmi.',
+      explain: [
+        'if nilai >= 75 { "Lulus" } else { "Remedial" } adalah ekspresi: hasilnya langsung nilai balik fungsi.',
+        'match m membandingkan bulan ke pola; 1 | 2 | 3 berarti salah satu dari ketiganya.',
+        'Cabang _ menangkap nilai di luar 1-12, misalnya 13.',
+        'quarter(11) masuk pola 10 | 11 | 12 sehingga hasilnya "Q4".',
+        'Empat assert membuktikan kedua fungsi, termasuk kasus tidak valid.',
+      ],
+      steps: [
+        'Di laptop: blood new nilai_kuartal lalu cd nilai_kuartal.',
+        'Ganti isi main.blood dengan kode di atas, simpan.',
+        'Jalankan blood check, blood test, lalu blood run.',
+      ],
+      runCommand: 'blood check && blood test && blood run',
+      expected: 'blood test: test "status dan kuartal" lulus\nblood run mencetak: Nilai dan kuartal siap dicek!',
+      challenge: 'Tambahkan fn huruf(nilai: u64) -> str dengan if berantai A/B/C, plus assert untuk tiap huruf.',
+    ),
+    CodeExample(
+      id: 'tabel-jumlah',
+      step: 4,
+      title: 'Tangga 4: Tabel Jumlah',
+      titleEn: 'Step 4: Sum Table',
+      level: 'Menengah+',
+      levelEn: 'Intermediate+',
+      summary: 'for + range: jumlahkan 1 sampai 10 dan buktikan hasilnya 55.',
+      summaryEn: 'for + range: sum 1 to 10 and prove the result is 55.',
+      file: 'main.blood',
+      code: 'namespace tabel_jumlah\n\nfn jumlah_sampai(n: u64) -> u64 {\n    let total: u64 = 0\n    for i in 1..11u64 {\n        total += i\n    }\n    total\n}\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    std.sys.Stdio.write_out("Tabel jumlah siap!\\n")?\n}\n\ntest "jumlah 1 sampai 10" {\n    assert jumlah_sampai(10) == 55\n}',
+      goal: 'Perulangan pertama di Blood: for berjalan melewati range 1..11u64 sambil menjumlahkan, pola range yang sama dengan contoh resmi for i in 0..4u64.',
+      explain: [
+        'for i in 1..11u64 berarti i = 1, 2, ..., 10; ujung 11 tidak termasuk.',
+        'let total: u64 = 0 adalah penampung awal.',
+        'total += i menambahkan i tiap putaran, pola yang sama dengan contoh resmi pencarian byte.',
+        'Sesudah loop, total bernilai 55 dan menjadi nilai balik.',
+        'Parameter n belum dipakai membatasi range di versi ini — itu bahan tantanganmu.',
+      ],
+      steps: [
+        'Di laptop: blood new tabel_jumlah lalu cd tabel_jumlah.',
+        'Ganti isi main.blood dengan kode di atas, simpan.',
+        'Jalankan blood check, blood test, lalu blood run.',
+      ],
+      runCommand: 'blood check && blood test && blood run',
+      expected: 'blood test: test "jumlah 1 sampai 10" lulus\nblood run mencetak: Tabel jumlah siap!',
+      challenge: 'Ubah range jadi 1..101u64, tebak jumlah 1 sampai 100, lalu buktikan dengan assert. Cek blood guide bila ingin range mengikuti parameter n.',
+    ),
+    CodeExample(
+      id: 'struct-produk',
+      step: 5,
+      title: 'Tangga 5: Struct Produk',
+      titleEn: 'Step 5: Product Struct',
+      level: 'Lanjutan',
+      levelEn: 'Advanced',
+      summary: 'Struct + @derive(std.Json): data produk rapi, kode JSON dibuatkan compiler.',
+      summaryEn: 'Struct + @derive(std.Json): tidy product data, JSON code generated by the compiler.',
+      file: 'main.blood',
+      code: 'namespace struct_produk\n\n@derive(std.Json, Eq, Show)\nstruct Produk {\n    nama: str,\n    harga: i64,\n    stok: i64,\n}\n\nfn nilai_stok(p: Produk) -> i64 {\n    p.harga * p.stok\n}\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    std.sys.Stdio.write_out("Struct produk siap!\\n")?\n}\n\ntest "produk kopi" {\n    let kopi = Produk { nama: "Kopi", harga: 15000, stok: 5 }\n    assert kopi.nama == "Kopi"\n    assert nilai_stok(kopi) == 75000\n}',
+      goal: 'Mengelompokkan data produk dalam struct dan meminta compiler membuatkan dukungan JSON lewat @derive — pola persis contoh resmi @derive(std.Json, Eq, Show) struct User.',
+      explain: [
+        '@derive(std.Json, Eq, Show) menyuruh compiler membuatkan kode JSON, perbandingan, dan tampilan untuk Produk.',
+        'struct Produk punya tiga field: nama str, harga i64, stok i64.',
+        'Produk { nama: "Kopi", harga: 15000, stok: 5 } membuat nilainya, seperti User { id, name: "Ada" } di contoh resmi.',
+        'p.harga dan p.stok membaca field dengan titik; nilai_stok mengalikannya: 15000 * 5 = 75000.',
+        'Cara memanggil hasil derive JSON-nya cek blood guide std — API pre-alpha bisa berubah, jadi tidak dikarang di sini.',
+      ],
+      steps: [
+        'Di laptop: blood new struct_produk lalu cd struct_produk.',
+        'Ganti isi main.blood dengan kode di atas, simpan.',
+        'Jalankan blood check, blood test, lalu blood run.',
+        'Jalankan blood guide std dan cari cara memakai std.Json hasil derive.',
+      ],
+      runCommand: 'blood check && blood test && blood run',
+      expected: 'blood test: test "produk kopi" lulus\nblood run mencetak: Struct produk siap!',
+      challenge: 'Tambahkan field kategori: str, buat produk kedua, dan assert nilai stoknya.',
+    ),
+    CodeExample(
+      id: 'pengelola-tugas',
+      step: 6,
+      title: 'Proyek Mini: Pengelola Tugas',
+      titleEn: 'Mini Project: Task Manager',
+      level: 'Proyek Mini',
+      levelEn: 'Mini Project',
+      summary: 'Proyek mini Blood: struct Tugas + perulangan indeks + test — workflow check/test/run ala agent.',
+      summaryEn: 'Blood mini project: a Task struct + index loop + tests — the agent-style check/test/run workflow.',
+      file: 'main.blood',
+      code: 'namespace pengelola_tugas\n\n@derive(std.Json, Eq, Show)\nstruct Tugas {\n    judul: str,\n    selesai: bool,\n}\n\nfn hitung_selesai(daftar: [Tugas]) -> u64 {\n    let total: u64 = 0\n    for i in 0..daftar.len() {\n        if daftar[i].selesai {\n            total += 1\n        }\n    }\n    total\n}\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    std.sys.Stdio.write_out("Pengelola tugas Blood siap!\\n")?\n}\n\ntest "hitung tugas selesai" {\n    let daftar = [\n        Tugas { judul: "Belajar Blood", selesai: true },\n        Tugas { judul: "Praktik di laptop", selesai: true },\n        Tugas { judul: "Baca blood guide", selesai: false },\n    ]\n    assert daftar.len() == 3\n    assert hitung_selesai(daftar) == 2\n}',
+      goal: 'Proyek mini pertamamu di Blood: daftar tugas dalam memori, fungsi menghitung yang selesai dengan perulangan indeks, dan test yang membuktikannya — merasakan workflow blood check/test/run yang dirancang cepat untuk AI agent. Tetap ingat: pre-alpha, bukan untuk produksi.',
+      explain: [
+        'struct Tugas mengelompokkan judul dan status selesai, lengkap dengan @derive(std.Json, Eq, Show).',
+        'daftar: [Tugas] adalah deretan Tugas, pola tipe deretan seperti [u8] di contoh resmi.',
+        'for i in 0..daftar.len() berjalan melewati indeks 0, 1, 2; daftar[i].selesai membaca status tiap tugas.',
+        'total += 1 hanya jalan untuk tugas yang selesai, jadi hasilnya 2 dari 3 tugas.',
+        'Test membuktikan panjang daftar dan hitungan selesai sekaligus.',
+        'Semua pola di sini mengikuti dokumentasi/contoh resmi per 2 Jan 2027; bila blood check protes sesudah update, cek blood guide — sintaks pre-alpha memang bisa berubah.',
+      ],
+      steps: [
+        'Di laptop: blood new pengelola_tugas lalu cd pengelola_tugas.',
+        'Ganti isi main.blood dengan kode di atas, simpan.',
+        'Jalankan blood check, blood test, lalu blood run.',
+        'Ubah satu tugas jadi selesai: true dan perbarui assert-nya.',
+      ],
+      runCommand: 'blood check && blood test && blood run',
+      expected: 'blood test: test "hitung tugas selesai" lulus\nblood run mencetak: Pengelola tugas Blood siap!',
+      challenge: 'Tambahkan fn hitung_belum(daftar: [Tugas]) -> u64 dan assert hasilnya 1. Lalu baca skills/blood/SKILL.md di repo resmi — panduan yang sama yang dibaca AI agent.',
     ),
   ],
 };
